@@ -62,7 +62,7 @@ export const MODULES: Record<string, ModuleMeta> = {
   workforce: m(Users, "Tu personal de eventos: puestos, tarifas, disponibilidad y pagos.", 7),
   shifts: m(Clock, "Turnos por evento: quién va, a qué hora, confirmación por WhatsApp y asistencia.", 7),
   sessions: m(Camera, "Sesiones y pruebas agendadas.", 8),
-  deliverables: m(Image, "Entregables y galerías para clientes.", 8),
+  deliverables: m(Image, "Galerías privadas para tus clientes: favoritas, descargas, filtros de edición y enlaces de Drive o YouTube.", 10),
   portfolio: m(Sparkles, "Galería de trabajos realizados.", 8),
 };
 
@@ -76,7 +76,7 @@ const IMPLEMENTED: Record<string, string[]> = {
   personal: ["home", "my_event", "guests", "invitations", "budget", "suppliers", "seating", "schedule", "tasks", "inspiration", "reports"],
   professional: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports"],
   business: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports",
-    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings"],
+    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables"],
 };
 
 export function moduleMeta(key: string, kind?: string): ModuleMeta {
@@ -93,15 +93,15 @@ export const isModuleReady = (key: string, kind: string) => moduleMeta(key, kind
 const ALL = ["personal", "professional", "business"];
 export const FEATURE_AVAILABLE: Record<string, string[]> = {
   "events.max": ALL, "guests.max": ALL, "invitations.digital": ALL, "exports.excel": ALL, "exports.pdf": ALL,
-  "customers.max": ["professional", "business"], "reports.advanced": ["professional", "business"], "members.max": ["business"], "resources.max": ["business"], "specialties.max": ["business"],
+  "customers.max": ["professional", "business"], "storage.mb": ["business"], "reports.advanced": ["professional", "business"], "members.max": ["business"], "resources.max": ["business"], "specialties.max": ["business"],
 };
 export const featureReady = (key: string, kind?: string) => !!FEATURE_AVAILABLE[key] && (!kind || FEATURE_AVAILABLE[key]!.includes(kind));
 
 /** Secciones del menú (Profesional y Business) para que sea fácil encontrar cada herramienta. */
 export const NAV_GROUPS: { title: string; keys: string[] }[] = [
-  { title: "Operación", keys: ["bookings", "venue_calendar", "reservations", "deliveries", "returns", "availability", "events", "calendar", "tasks", "schedule", "guests", "seating", "invitations", "installations", "orders", "tastings", "sessions", "shifts", "menus"] },
+  { title: "Operación", keys: ["bookings", "venue_calendar", "reservations", "deliveries", "returns", "availability", "events", "calendar", "tasks", "schedule", "guests", "seating", "invitations", "installations", "orders", "tastings", "sessions", "deliverables", "shifts", "menus"] },
   { title: "Espacios", keys: ["venues", "venue_rates"] },
   { title: "Ventas", keys: ["customers", "catalog", "packages", "quotes", "contracts"] },
-  { title: "Inventario", keys: ["inventory", "maintenance", "ingredients", "deliverables", "portfolio"] },
+  { title: "Inventario", keys: ["inventory", "maintenance", "ingredients", "portfolio"] },
   { title: "Administración", keys: ["finance", "suppliers", "workforce", "reports", "team", "budget"] },
 ];
