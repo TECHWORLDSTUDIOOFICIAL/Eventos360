@@ -9,6 +9,7 @@ import { PAYMENT_KIND, docNumber, useCustomers, usePayments, useQuotes, type Pay
 import { useRentals } from "@/lib/rental";
 import { useAssignments, useShifts } from "@/lib/staff";
 import { useCateringOrders, useTastings } from "@/lib/catering";
+import { usePhotoSessions, usePrintOrders } from "@/lib/photoSessions";
 import { EXPENSE_CATEGORIES, useBusinessExpenses, type BusinessExpense } from "@/lib/catalog";
 import { CustomerSelect, SupplierSelect } from "@/components/QuickCreate";
 import { useBookings } from "@/lib/venues";
@@ -25,6 +26,8 @@ export default function FinancePage() {
   const { ws, region, readOnly, modules } = useWorkspace();
   const { data: cateringRows } = useCateringOrders(ws.id, modules.some((m) => m.module_key === "orders"));
   const { data: tastingRows } = useTastings(ws.id, modules.some((m) => m.module_key === "tastings"));
+  const { data: sessionRows } = usePhotoSessions(ws.id, modules.some((m) => m.module_key === "minisessions"));
+  const { data: printRows } = usePrintOrders(ws.id, modules.some((m) => m.module_key === "print_orders"));
   const { data: payments, isLoading } = usePayments(ws.id);
   const { data: quotes } = useQuotes(ws.id);
   const { data: events } = useEvents(ws.id);
@@ -80,7 +83,12 @@ export default function FinancePage() {
       cost: Math.max(Number(o.cost_estimated), Number(o.cost_actual)), gross: Number(o.total), retained: 0 })),
     ...(tastingRows ?? []).filter((t) => t.status === "done" && Number(t.price) > 0).map((t) => ({ event_id: null as string | null, currency_code: t.currency_code,
       date: new Date(t.scheduled_at).toISOString().slice(0, 10), net: Number(t.price), cost: 0, gross: Number(t.price), retained: 0 })),
-  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Mini-sesiones reservadas (con precio) y pedidos de impresión pagados
+    ...(sessionRows ?? []).filter((s) => s.minisession_id && (s.status === "scheduled" || s.status === "done") && Number(s.price) > 0).map((s) => ({ event_id: s.event_id, currency_code: s.currency_code,
+      date: new Date(s.starts_at).toISOString().slice(0, 10), net: Number(s.price), cost: 0, gross: Number(s.price), retained: 0 })),
+    ...(printRows ?? []).filter((o) => ["paid", "printed", "delivered"].includes(o.status)).map((o) => ({ event_id: null as string | null, currency_code: o.currency_code,
+      date: new Date(o.created_at).toISOString().slice(0, 10), net: Number(o.subtotal), cost: Number(o.cost_total), gross: Number(o.subtotal), retained: 0 })),
+  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Abrir en la moneda donde hay movimientos (si todo está en dólares, no mostrar córdobas en cero)
   useEffect(() => {

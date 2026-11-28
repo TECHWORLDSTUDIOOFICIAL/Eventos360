@@ -12,6 +12,8 @@ const PublicInvitation = lazy(() => import("./pages/PublicInvitation"));
 const PublicDocument = lazy(() => import("./pages/PublicDocument"));
 const PublicWorker = lazy(() => import("./pages/PublicWorker"));
 const PublicGallery = lazy(() => import("./pages/PublicGallery"));
+const PublicMinisession = lazy(() => import("./pages/PublicMinisession"));
+const PublicPortfolio = lazy(() => import("./pages/PublicPortfolio"));
 const PublicVenues = lazy(() => import("./pages/PublicVenues"));
 import WorkspaceShell from "./layouts/WorkspaceShell";
 import WorkspaceHome from "./pages/workspace/WorkspaceHome";
@@ -89,6 +91,8 @@ export default function App() {
       <Route path="/r/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicVenues /></Suspense>} />
       <Route path="/t/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicWorker /></Suspense>} />
       <Route path="/g/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicGallery /></Suspense>} />
+      <Route path="/s/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicMinisession /></Suspense>} />
+      <Route path="/f/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicPortfolio /></Suspense>} />
 
       <Route element={<RequireAuth />}>
         <Route path="/cambiar-clave" element={<ChangePassword />} />

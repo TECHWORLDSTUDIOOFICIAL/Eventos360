@@ -8,6 +8,8 @@ import { Alert, Button, Card, CardHeader, Field, Input } from "@/components/ui";
 
 const DESCRIPTIONS: Record<string, string> = {
   tastings: "Agenda pruebas de menú con tus clientes: qué probaron, cuánto se cobró y qué cambios pidieron.",
+  minisessions: "Campañas de sesiones cortas (Navidad, Día de las Madres…) con una página donde tus clientes eligen su horario y reservan.",
+  print_orders: "Tus clientes piden impresiones de sus favoritas desde la galería; tú defines tamaños, precio y costo del laboratorio.",
 };
 
 /** Módulos que el negocio decide usar o no (por ejemplo, Degustaciones). */

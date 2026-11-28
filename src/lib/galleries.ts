@@ -5,7 +5,7 @@ import type { Adjust } from "./photo";
 
 export interface Gallery {
   id: string; workspace_id: string; title: string; customer_id: string | null; event_id: string | null; status: "draft" | "published" | "expired" | "deleting";
-  message: string | null; token: string; pin: string | null; allow_download: boolean; watermark: boolean; selection_limit: number | null; expiry_days: number;
+  message: string | null; token: string; pin: string | null; allow_download: boolean; allow_prints: boolean; watermark: boolean; selection_limit: number | null; expiry_days: number;
   due_date: string | null; links: GalleryLink[]; cover_photo_id: string | null; published_at: string | null; expires_at: string | null; views: number; downloads: number;
   submitted_at: string | null; submitted_by: string | null; photos_count: number; bytes_total: number; created_at: string;
 }

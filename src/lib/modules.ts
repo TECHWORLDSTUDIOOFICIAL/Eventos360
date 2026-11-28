@@ -3,6 +3,7 @@ import {
   ClipboardCheck, ClipboardList, Contact, FileSignature, FileText, Hammer, Heart, Home, Image, LayoutDashboard,
   ListChecks, Mail, Package, PartyPopper, Receipt, RotateCcw, Sparkles, Truck, UserCog, Users, UtensilsCrossed,
   Wallet, Wrench, type LucideIcon, CalendarCheck, Clock, Tag, Carrot, CookingPot, Store,
+  CalendarHeart, Images, Printer,
 } from "lucide-react";
 
 /**
@@ -61,9 +62,11 @@ export const MODULES: Record<string, ModuleMeta> = {
   tastings: m(CookingPot, "Degustaciones: pruebas de menú con tus clientes.", 9),
   workforce: m(Users, "Tu personal de eventos: puestos, tarifas, disponibilidad y pagos.", 7),
   shifts: m(Clock, "Turnos por evento: quién va, a qué hora, confirmación por WhatsApp y asistencia.", 7),
-  sessions: m(Camera, "Sesiones y pruebas agendadas.", 8),
+  sessions: m(Camera, "Sesiones agendadas con lista de tomas y equipo a llevar.", 10),
+  minisessions: m(CalendarHeart, "Mini-sesiones de temporada con horarios que tus clientes reservan solos.", 10),
+  print_orders: m(Printer, "Pedidos de impresión desde la galería del cliente, con costo y ganancia.", 10),
   deliverables: m(Image, "Galerías privadas para tus clientes: favoritas, descargas, filtros de edición y enlaces de Drive o YouTube.", 10),
-  portfolio: m(Sparkles, "Galería de trabajos realizados.", 8),
+  portfolio: m(Images, "Página pública con tus mejores trabajos y formulario de consulta.", 10),
 };
 
 export const SPECIALTY_ICONS: Record<string, LucideIcon> = {
@@ -76,7 +79,7 @@ const IMPLEMENTED: Record<string, string[]> = {
   personal: ["home", "my_event", "guests", "invitations", "budget", "suppliers", "seating", "schedule", "tasks", "inspiration", "reports"],
   professional: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports"],
   business: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports",
-    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables"],
+    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables", "sessions", "minisessions", "portfolio", "print_orders"],
 };
 
 export function moduleMeta(key: string, kind?: string): ModuleMeta {
@@ -99,9 +102,9 @@ export const featureReady = (key: string, kind?: string) => !!FEATURE_AVAILABLE[
 
 /** Secciones del menú (Profesional y Business) para que sea fácil encontrar cada herramienta. */
 export const NAV_GROUPS: { title: string; keys: string[] }[] = [
-  { title: "Operación", keys: ["bookings", "venue_calendar", "reservations", "deliveries", "returns", "availability", "events", "calendar", "tasks", "schedule", "guests", "seating", "invitations", "installations", "orders", "tastings", "sessions", "deliverables", "shifts", "menus"] },
+  { title: "Operación", keys: ["bookings", "venue_calendar", "reservations", "deliveries", "returns", "availability", "events", "calendar", "tasks", "schedule", "guests", "seating", "invitations", "installations", "orders", "tastings", "sessions", "minisessions", "deliverables", "print_orders", "shifts", "menus"] },
   { title: "Espacios", keys: ["venues", "venue_rates"] },
-  { title: "Ventas", keys: ["customers", "catalog", "packages", "quotes", "contracts"] },
-  { title: "Inventario", keys: ["inventory", "maintenance", "ingredients", "portfolio"] },
+  { title: "Ventas", keys: ["customers", "catalog", "packages", "quotes", "contracts", "portfolio"] },
+  { title: "Inventario", keys: ["inventory", "maintenance", "ingredients"] },
   { title: "Administración", keys: ["finance", "suppliers", "workforce", "reports", "team", "budget"] },
 ];

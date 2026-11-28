@@ -347,7 +347,9 @@ function SelectionTab({ gallery, photos }: { gallery: Gallery; photos: GalleryPh
 
 function SettingsTab({ gallery, editable, onDelete }: { gallery: Gallery; editable: boolean; onDelete: () => void }) {
   const invalidate = useInvalidateGalleries();
-  const [f, setF] = useState({ title: gallery.title, message: gallery.message ?? "", pin: gallery.pin ?? "", allow_download: gallery.allow_download, watermark: gallery.watermark,
+  const { modules } = useWorkspace();
+  const hasPrints = modules.some((m) => m.module_key === "print_orders");
+  const [f, setF] = useState({ title: gallery.title, message: gallery.message ?? "", pin: gallery.pin ?? "", allow_download: gallery.allow_download, allow_prints: gallery.allow_prints, watermark: gallery.watermark,
     selection_limit: gallery.selection_limit ? String(gallery.selection_limit) : "", expiry_days: String(gallery.expiry_days), due_date: gallery.due_date ?? "" });
   const [links, setLinks] = useState<GalleryLink[]>(gallery.links ?? []);
   const [newLink, setNewLink] = useState({ label: "", url: "" });
@@ -365,7 +367,7 @@ function SettingsTab({ gallery, editable, onDelete }: { gallery: Gallery; editab
     e.preventDefault();
     if (f.pin && !/^\d{4,6}$/.test(f.pin)) return setMsg({ tone: "danger", text: "El PIN debe tener de 4 a 6 números." });
     setBusy(true); setMsg(null);
-    const { error } = await supabase.from("galleries").update({ title: f.title.trim(), message: f.message.trim() || null, pin: f.pin || null, allow_download: f.allow_download, watermark: f.watermark,
+    const { error } = await supabase.from("galleries").update({ title: f.title.trim(), message: f.message.trim() || null, pin: f.pin || null, allow_download: f.allow_download, allow_prints: f.allow_prints, watermark: f.watermark,
       selection_limit: f.selection_limit ? Number(f.selection_limit) : null, expiry_days: Number(f.expiry_days), due_date: f.due_date || null, links }).eq("id", gallery.id);
     setBusy(false);
     if (error) return setMsg({ tone: "danger", text: error.message });
@@ -389,6 +391,8 @@ function SettingsTab({ gallery, editable, onDelete }: { gallery: Gallery; editab
           <span>Permitir descargar las fotos<span className="block text-xs text-muted">Desactívalo para una galería solo de selección (prueba).</span></span></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={f.watermark} onChange={(e) => set("watermark", e.target.checked)} disabled={!editable} className="mt-0.5 size-4 accent-ink" />
           <span>Marca de agua con tu logo<span className="block text-xs text-muted">Se ve en la galería y va en las fotos que se descarguen. Útil para galerías de prueba antes del pago final.</span></span></label>
+        {hasPrints && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={f.allow_prints} onChange={(e) => set("allow_prints", e.target.checked)} disabled={!editable} className="mt-0.5 size-4 accent-ink" />
+          <span>Permitir pedir impresiones<span className="block text-xs text-muted">El cliente elige tamaños y cantidades de sus favoritas; el pedido te llega a “Impresiones”.</span></span></label>}
       </Card>
       <Card className="space-y-4 p-5">
         <div>

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
-import { ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Lock, MessageCircle, MessageSquare, Play, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Lock, MessageCircle, MessageSquare, Play, Printer, Send, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { publicMediaUrl } from "@/lib/events";
 import { waNumber } from "@/lib/pro";
 import { downloadPhoto } from "@/lib/photo";
 import { LINK_KINDS, galleryUrl } from "@/lib/galleries";
 import { Alert, Button, Input, Spinner, Textarea, cx } from "@/components/ui";
+import PublicPrintCart, { type PrintProductPub } from "./PublicPrintCart";
 
 interface PubPhoto { id: string; section: string | null; w: number; h: number; v: number; name: string }
 interface PubData {
@@ -35,6 +36,8 @@ export default function PublicGallery() {
   const [askName, setAskName] = useState<null | (() => void)>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "danger" | "info"; text: string } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [prints, setPrints] = useState<PrintProductPub[]>([]);
+  const [cart, setCart] = useState(false);
 
   const load = useCallback(async (p = pin, v = visitor) => {
     const { data: d, error } = await supabase.rpc("public_gallery", { p_token: token, p_pin: p || null, p_visitor: v || null });
@@ -42,7 +45,10 @@ export default function PublicGallery() {
     if (error) { setPinError(error.message); return; }
     const res = d as PubData;
     setData(res);
-    if (res.status === "ok") { setFavs(new Set(res.favorites ?? [])); if (p) store.set(`e360:gpin:${token}`, p); }
+    if (res.status === "ok") {
+      setFavs(new Set(res.favorites ?? [])); if (p) store.set(`e360:gpin:${token}`, p);
+      void supabase.rpc("public_gallery_prints", { p_token: token, p_pin: p || null }).then(({ data: pr }) => setPrints((pr as PrintProductPub[] | null) ?? []));
+    }
     return res;
   }, [token, pin, visitor]);
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -131,6 +137,8 @@ export default function PublicGallery() {
           <span className="flex-1" />
           {favs.size > 0 && <Button size="sm" variant="accent" icon={<Send className="size-4" />} onClick={() => void submitSelection()}>Enviar selección</Button>}
           {g.allow_download && favs.size > 0 && <Button size="sm" variant="secondary" icon={<Download className="size-4" />} disabled={!!downloading} onClick={() => void download(photos.filter((p) => favs.has(p.id)))}>Descargar favoritas</Button>}
+          {prints.length > 0 && <Button size="sm" variant="secondary" icon={<Printer className="size-4" />}
+            onClick={() => (favs.size ? setCart(true) : setMsg({ tone: "info", text: "Marca con ♥ las fotos que quieres imprimir y vuelve a tocar “Pedir impresiones”." }))}>Pedir impresiones</Button>}
         </div>
       </div>
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -180,6 +188,11 @@ export default function PublicGallery() {
             if (res?.ok) await load(pin, store.get("e360:visitor") ?? visitor); else setMsg({ tone: "danger", text: res?.message ?? "No se pudo enviar." });
             resolve();
           }))} />
+      )}
+      {cart && prints.length > 0 && (
+        <PublicPrintCart token={token} pin={pin} products={prints} photos={photos.filter((p) => favs.has(p.id))} locale={b.locale}
+          thumb={(id) => url(photos.find((p) => p.id === id)!, true)} onClose={() => setCart(false)}
+          onDone={(text) => { setCart(false); setMsg({ tone: "ok", text }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
       )}
       {askName && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 px-4" role="dialog" aria-label="Identifícate">
