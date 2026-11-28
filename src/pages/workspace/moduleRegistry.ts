@@ -65,6 +65,8 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     orders: lazy(() => import("@/pages/catering/OrdersPage")),
     ingredients: lazy(() => import("@/pages/catering/IngredientsPage")),
     tastings: lazy(() => import("@/pages/catering/TastingsPage")),
+    // Fotografía y video
+    deliverables: lazy(() => import("@/pages/photo/DeliverablesPage")),
   },
 };
 

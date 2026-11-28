@@ -86,7 +86,7 @@ export default function SubscriptionPage() {
                     <li key={f.key} className="flex items-center gap-2 text-sm">
                       {on ? <Check className="size-4 text-ok" /> : <Minus className="size-4 text-faint" />}
                       <span className={on ? "" : "text-faint"}>{f.name}</span>
-                      {on && f.value_type === "limit" && <span className="ml-auto font-semibold tabular-nums">{e?.limit_value ?? "Ilimitado"}</span>}
+                      {on && f.value_type === "limit" && <span className="ml-auto font-semibold tabular-nums">{e?.limit_value == null ? "Ilimitado" : f.key === "storage.mb" ? `${(e.limit_value / 1000).toLocaleString("es-NI", { maximumFractionDigits: 1 })} GB` : e.limit_value}</span>}
                     </li>
                   );
                 })}
