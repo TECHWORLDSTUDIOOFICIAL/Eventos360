@@ -85,7 +85,7 @@ export default function InventoryPage() {
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{r.name}{!r.is_active && <Badge className="ml-2">Inactivo</Badge>}</span>
-                        <span className="block truncate text-xs text-muted">{[r.category, r.sku && `Código ${r.sku}`].filter(Boolean).join(" · ") || "Sin categoría"}</span>
+                        <span className="block truncate text-xs text-muted">{[r.size && `Talla ${r.size}`, r.color, r.category, r.sku && `Código ${r.sku}`].filter(Boolean).join(" · ") || "Sin categoría"}</span>
                         <span className="mt-0.5 block text-xs text-muted md:hidden">{r.total_qty} {r.unit}{r.total_qty === 1 ? "" : "s"} · libre hoy {a?.available ?? "—"}{m ? ` · ${m} en mantenimiento` : ""}</span>
                       </span>
                     </button>
@@ -117,12 +117,14 @@ export default function InventoryPage() {
 function ResourceDialog({ resource, categories, onClose }: { resource: Resource | null; categories: string[]; onClose: () => void }) {
   const { ws, region, modules } = useWorkspace();
   const hasInstallations = modules.some((m) => m.module_key === "installations");
+  const hasFittings = modules.some((m) => m.module_key === "fittings");
   const invalidate = useInvalidateRental();
   const [f, setF] = useState({
     name: resource?.name ?? "", category: resource?.category ?? "", sku: resource?.sku ?? "", unit: resource?.unit ?? "unidad",
     total_qty: String(resource?.total_qty ?? ""), rent_price: String(resource?.rent_price ?? ""), replacement_cost: resource?.replacement_cost == null ? "" : String(resource.replacement_cost),
     currency_code: resource?.currency_code ?? region.currency_code, description: resource?.description ?? "", notes: resource?.notes ?? "", is_active: resource?.is_active ?? true,
     power_w: resource?.power_w == null ? "" : String(resource.power_w),
+    size: resource?.size ?? "", color: resource?.color ?? "", turnaround_hours: String(resource?.turnaround_hours ?? 0),
   });
   const [file, setFile] = useState<File | null>(null);
   const [removeImg, setRemoveImg] = useState(false);
@@ -146,6 +148,8 @@ function ResourceDialog({ resource, categories, onClose }: { resource: Resource 
         rent_price: Number(f.rent_price) || 0, replacement_cost: f.replacement_cost === "" ? null : Number(f.replacement_cost),
         currency_code: f.currency_code, description: f.description.trim() || null, notes: f.notes.trim() || null, is_active: f.is_active, image_path,
         ...(hasInstallations ? { power_w: f.power_w === "" ? null : Math.round(Number(f.power_w)) } : {}),
+        ...(hasFittings ? { size: f.size.trim() || null, color: f.color.trim() || null } : {}),
+        turnaround_hours: Math.max(0, Math.min(720, Math.round(Number(f.turnaround_hours) || 0))),
       };
       const res = resource ? await supabase.from("resources").update(row).eq("id", resource.id) : await supabase.from("resources").insert({ ...row, workspace_id: ws.id });
       if (res.error) throw new Error(res.error.code === "23505" ? "Ya tienes otro artículo con ese código." : res.error.message);
@@ -193,6 +197,12 @@ function ResourceDialog({ resource, categories, onClose }: { resource: Resource 
             <Field label="Moneda">{(id) => <Select id={id} value={f.currency_code} onChange={(e) => set("currency_code", e.target.value)}><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (US$)</option></Select>}</Field>
           </div>
           <Field label="Costo de reposición" optional hint="Lo que cobras si se pierde o se daña.">{(id, d) => <Input id={id} aria-describedby={d} type="number" min={0} step="0.01" inputMode="decimal" value={f.replacement_cost} onChange={(e) => set("replacement_cost", e.target.value)} />}</Field>
+          {hasFittings && <>
+            <Field label="Talla" optional hint="Si tienes la misma prenda en varias tallas, registra una por talla.">{(id, d) => <Input id={id} aria-describedby={d} value={f.size} onChange={(e) => set("size", e.target.value)} placeholder="Ej. 40, M, 14" />}</Field>
+            <Field label="Color" optional>{(id) => <Input id={id} value={f.color} onChange={(e) => set("color", e.target.value)} placeholder="Ej. Negro, Champagne" />}</Field>
+          </>}
+          <Field label="Preparación entre usos" hint="Limpieza, planchado o revisión después de cada alquiler. Mientras tanto no se puede volver a alquilar.">{(id, d) => <Select id={id} aria-describedby={d} value={f.turnaround_hours} onChange={(e) => set("turnaround_hours", e.target.value)}>
+            {[0, 4, 12, 24, 48, 72, 96, 120, 168].map((h) => <option key={h} value={h}>{h === 0 ? "No necesita" : h < 24 ? `${h} horas` : h % 24 === 0 ? `${h / 24} ${h === 24 ? "día" : "días"}` : `${h} horas`}</option>)}</Select>}</Field>
           {hasInstallations && <Field label="Consumo eléctrico (watts)" optional hint="Por unidad. Sirve para saber si la corriente del local alcanza.">{(id, d) => <Input id={id} aria-describedby={d} type="number" min={0} step={1} inputMode="numeric" value={f.power_w} onChange={(e) => set("power_w", e.target.value)} placeholder="Ej. 250" />}</Field>}
           <div className="sm:col-span-2"><Field label="Descripción" optional hint="Medidas, color, material. Aparece en cotizaciones.">{(id, d) => <Textarea id={id} aria-describedby={d} value={f.description} onChange={(e) => set("description", e.target.value)} />}</Field></div>
           <div className="sm:col-span-2"><Field label="Notas internas" optional>{(id) => <Textarea id={id} value={f.notes} onChange={(e) => set("notes", e.target.value)} className="min-h-16" />}</Field></div>

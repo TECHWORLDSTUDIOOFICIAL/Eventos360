@@ -11,6 +11,7 @@ import { useAssignments, useShifts } from "@/lib/staff";
 import { useCateringOrders, useTastings } from "@/lib/catering";
 import { usePhotoSessions, usePrintOrders } from "@/lib/photoSessions";
 import { useInstallations } from "@/lib/installations";
+import { useAdjustments } from "@/lib/attire";
 import { EXPENSE_CATEGORIES, useBusinessExpenses, type BusinessExpense } from "@/lib/catalog";
 import { CustomerSelect, SupplierSelect } from "@/components/QuickCreate";
 import { useBookings } from "@/lib/venues";
@@ -29,6 +30,7 @@ export default function FinancePage() {
   const { data: tastingRows } = useTastings(ws.id, modules.some((m) => m.module_key === "tastings"));
   const { data: sessionRows } = usePhotoSessions(ws.id, modules.some((m) => m.module_key === "minisessions"));
   const { data: printRows } = usePrintOrders(ws.id, modules.some((m) => m.module_key === "print_orders"));
+  const { data: adjRows } = useAdjustments(ws.id, modules.some((m) => m.module_key === "fittings"));
   const { data: installRows } = useInstallations(ws.id, modules.some((m) => m.module_key === "installations"));
   const { data: payments, isLoading } = usePayments(ws.id);
   const { data: quotes } = useQuotes(ws.id);
@@ -77,7 +79,8 @@ export default function FinancePage() {
         + (installRows ?? []).filter((n) => n.quote_id === q.id && n.status !== "canceled").reduce((t, n) => t + Number(n.consumables_cost), 0)),
       gross: Number(q.total), retained: 0 })),
     ...(rentalRows ?? []).map((r) => ({ event_id: r.event_id, currency_code: r.currency_code, date: r.starts_at.slice(0, 10),
-      net: Number(r.subtotal) - Math.min(Number(r.discount_amount), Number(r.subtotal)) + Number(r.damage_total), cost: 0, gross: Number(r.total) + Number(r.damage_total), retained: Number(r.deposit_retained) })),
+      net: Number(r.subtotal) - Math.min(Number(r.discount_amount), Number(r.subtotal)) + Number(r.damage_total),
+      cost: (adjRows ?? []).filter((a) => a.rental_id === r.id).reduce((t, a) => t + Number(a.cost), 0), gross: Number(r.total) + Number(r.damage_total), retained: Number(r.deposit_retained) })),
     ...(bookingRows ?? []).filter((b) => b.kind === "event" && (b.status === "confirmed" || b.status === "done")).map((b) => ({ event_id: b.event_id, currency_code: b.currency_code, date: b.starts_at.slice(0, 10),
       net: Number(b.subtotal) - Math.min(Number(b.discount_amount), Number(b.subtotal)), cost: Number(b.cost_total ?? 0), gross: Number(b.total), retained: Number(b.deposit_retained) })),
     // Pedidos de catering sin cotización y degustaciones cobradas
@@ -97,7 +100,10 @@ export default function FinancePage() {
       const net = (n.quote_id ? 0 : Number(n.price)) + Number(n.damage_total);
       return { event_id: n.event_id, currency_code: n.currency_code, date: new Date(n.ready_by).toISOString().slice(0, 10), net, cost: n.quote_id ? 0 : Number(n.consumables_cost), gross: net, retained: 0 };
     }),
-  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Ajustes de sastrería sin reservación: solo costo
+    ...(adjRows ?? []).filter((a) => !a.rental_id && Number(a.cost) > 0).map((a) => ({ event_id: null as string | null, currency_code: a.currency_code,
+      date: new Date(a.done_at ?? a.created_at).toISOString().slice(0, 10), net: 0, cost: Number(a.cost), gross: 0, retained: 0 })),
+  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows, adjRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Abrir en la moneda donde hay movimientos (si todo está en dólares, no mostrar córdobas en cero)
   useEffect(() => {

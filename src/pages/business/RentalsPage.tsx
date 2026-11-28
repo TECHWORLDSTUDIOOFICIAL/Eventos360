@@ -15,7 +15,9 @@ import {
 import { formatDate, formatMoney } from "@/lib/format";
 import { workspacePath } from "@/lib/modalities";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
-import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Select, Spinner, Textarea, cx } from "@/components/ui";
+import { FITTING_KIND, FITTING_STATUS, useAdjustments, useFittings } from "@/lib/attire";
+import { AdjustmentsCard } from "@/pages/attire/FittingsPage";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Select, Spinner, Textarea, cx } from "@/components/ui";
 import { PaymentDialog } from "@/pages/pro/FinancePage";
 import { DeliveryDialog, RentalStatusBadge, ReturnDialog, rentalRange } from "./rentalShared";
 import { CustomerSelect } from "@/components/QuickCreate";
@@ -210,6 +212,9 @@ function RentalEditor({ id }: { id: string }) {
   const items = useRentalItems(id);
   const hasFinance = modules.some((m) => m.module_key === "finance");
   const hasContracts = modules.some((m) => m.module_key === "contracts");
+  const hasFittings = modules.some((m) => m.module_key === "fittings");
+  const { data: adjustments } = useAdjustments(ws.id, hasFittings);
+  const { data: fittings } = useFittings(ws.id, hasFittings);
   const payments = usePayments(ws.id);
   const [msg, setMsg] = useState<{ tone: "ok" | "danger" | "info"; text: string } | null>(null);
   const [dialog, setDialog] = useState<"deliver" | "return" | "pay" | null>(null);
@@ -280,7 +285,11 @@ function RentalEditor({ id }: { id: string }) {
           <Link to={base(`imprimir/alquiler?id=${id}`)}><Button variant="secondary" icon={<Printer className="size-4" />}>Orden</Button></Link>
           {r.status !== "draft" && r.status !== "canceled" && <Link to={base(`imprimir/alquiler?id=${id}&tipo=entrega`)}><Button variant="secondary" icon={<ClipboardCheck className="size-4" />}>Hoja de entrega</Button></Link>}
           {!readOnly && r.status === "draft" && <Button variant="accent" icon={<Lock className="size-4" />} onClick={() => void setStatus("reserved")}>Apartar inventario</Button>}
-          {!readOnly && r.status === "reserved" && <Button variant="accent" icon={<Truck className="size-4" />} onClick={() => setDialog("deliver")}>Registrar entrega</Button>}
+          {!readOnly && r.status === "reserved" && <Button variant="accent" icon={<Truck className="size-4" />} onClick={() => {
+            const n = (adjustments ?? []).filter((a) => a.rental_id === r.id && a.status !== "done").length;
+            if (n && !confirm(`Hay ${n} ${n === 1 ? "ajuste pendiente" : "ajustes pendientes"} de sastrería. ¿Entregar de todas formas?`)) return;
+            setDialog("deliver");
+          }}>Registrar entrega</Button>}
           {!readOnly && r.status === "out" && <Button variant="accent" icon={<RotateCcw className="size-4" />} onClick={() => setDialog("return")}>Registrar devolución</Button>}
         </>} />
       {msg && <div className="mb-4"><Alert tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Alert></div>}
@@ -291,6 +300,19 @@ function RentalEditor({ id }: { id: string }) {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <ItemsCard rental={r} items={items.data ?? []} editable={editable} money={money} onError={(t) => setMsg({ tone: "danger", text: t })} />
+          {hasFittings && r.status !== "canceled" && <>
+            <Card>
+              <CardHeader title="Pruebas" description="Citas del cliente para probarse la prenda."
+                action={!readOnly && r.status !== "returned" && <Link to={base(`m/fittings?reserva=${id}`)}><Button size="sm" variant="secondary" icon={<Plus className="size-4" />}>Agendar prueba</Button></Link>} />
+              <ul className="divide-y divide-line border-t border-line">{(fittings ?? []).filter((x) => x.rental_id === r.id).map((x) => (
+                <li key={x.id}><Link to={base(`m/fittings/${x.id}`)} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-paper">
+                  <span className="min-w-0 flex-1"><span className="font-medium">{FITTING_KIND[x.kind]}</span> <span className="text-muted">· {formatDate(x.starts_at, { timeZone: region.timezone, withTime: true })}</span></span>
+                  <Badge tone={FITTING_STATUS[x.status].tone}>{FITTING_STATUS[x.status].label}</Badge></Link></li>))}
+                {!(fittings ?? []).some((x) => x.rental_id === r.id) && <li className="px-5 py-3 text-sm text-muted">Sin pruebas agendadas.</li>}
+              </ul>
+            </Card>
+            <AdjustmentsCard customerId={r.customer_id} rentalId={r.id} />
+          </>}
           <Card>
             <CardHeader title="Entrega y devolución" description={RENTAL_STATUS[r.status].hint} />
             <fieldset disabled={readOnly || r.status === "returned"} className="grid gap-3 p-4 sm:grid-cols-2">
@@ -422,7 +444,8 @@ function ItemsCard({ rental: r, items, editable, money, onError }: {
     <Card>
       <CardHeader title="Artículos y servicios" description={holds ? "Estas unidades están bloqueadas para estas fechas." : r.status === "draft" ? "En borrador no se aparta nada todavía: la disponibilidad se confirma al apartar." : r.status === "returned" ? "Resultado de la revisión al recibir los artículos." : undefined} />
       {shortage.length > 0 && r.status === "draft" && (
-        <div className="px-4 pt-4"><Alert tone="warn" title="No alcanza para estas fechas">{shortage.map(({ i, f }) => `${i.description}: pides ${usedHere(i.resource_id!)}, hay ${Math.max(0, f ?? 0)} libres`).join(" · ")}. Ajusta las cantidades o las fechas antes de apartar.</Alert></div>
+        <div className="px-4 pt-4"><Alert tone="warn" title="No alcanza para estas fechas">{shortage.map(({ i, f }) => `${i.description}: pides ${usedHere(i.resource_id!)}, hay ${Math.max(0, f ?? 0)} libres`).join(" · ")}. Ajusta las cantidades o las fechas antes de apartar.
+          {shortage.some(({ i }) => Number(resources?.find((x) => x.id === i.resource_id)?.turnaround_hours) > 0) && " Ten en cuenta que, después de cada alquiler, la prenda o artículo queda en preparación (limpieza, planchado) el tiempo indicado en el inventario."}</Alert></div>
       )}
       {!items.length ? <p className="px-5 py-6 text-sm text-muted">Sin artículos todavía.</p> : (
         <div className="overflow-x-auto">

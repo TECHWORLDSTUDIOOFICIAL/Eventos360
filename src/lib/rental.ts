@@ -5,7 +5,7 @@ import { unwrap } from "./queries";
 export interface Resource {
   id: string; workspace_id: string; name: string; category: string | null; sku: string | null; description: string | null;
   image_path: string | null; unit: string; total_qty: number; rent_price: number; replacement_cost: number | null;
-  currency_code: string; is_active: boolean; notes: string | null; power_w: number | null; created_at: string;
+  currency_code: string; is_active: boolean; notes: string | null; power_w: number | null; size: string | null; color: string | null; turnaround_hours: number; created_at: string;
 }
 export type RentalStatus = "draft" | "reserved" | "out" | "returned" | "canceled";
 export interface Rental {
