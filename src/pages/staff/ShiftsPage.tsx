@@ -17,6 +17,7 @@ import {
   useInvalidateStaff, useShifts, useWorkers, workerPortalUrl, type Assignment, type AssignmentStatus, type PayType, type Shift,
 } from "@/lib/staff";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
+import { installNumber, useInstallations } from "@/lib/installations";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, Textarea, cx } from "@/components/ui";
 
 export default function ShiftsPage() {
@@ -31,10 +32,12 @@ function useLinks() {
   const { data: events } = useEvents(ws.id);
   const { data: rentals } = useRentals(ws.id, has("reservations") ? { statuses: ["draft", "reserved", "out", "returned"] } : undefined);
   const { data: bookings } = useBookings(ws.id);
+  const { data: installations } = useInstallations(ws.id, has("installations"));
   return {
     hasEvents: has("events"), hasRentals: has("reservations"), hasBookings: has("bookings"),
     events: has("events") ? events ?? [] : [], rentals: has("reservations") ? rentals ?? [] : [], bookings: has("bookings") ? (bookings ?? []).filter((b) => b.kind === "event" && b.status !== "canceled") : [],
-    label(s: Pick<Shift, "event_id" | "rental_id" | "booking_id">) {
+    label(s: Pick<Shift, "event_id" | "rental_id" | "booking_id" | "installation_id">) {
+      if (s.installation_id) { const n = installations?.find((x) => x.id === s.installation_id); if (n) return { name: `${installNumber(n.number)} · ${n.title}`, to: `m/installations/${n.id}`, place: n.venue_name }; }
       if (s.event_id) { const e = events?.find((x) => x.id === s.event_id); return e ? { name: e.name, to: `m/events/${e.id}`, place: e.venue_name } : null; }
       if (s.rental_id) { const r = rentals?.find((x) => x.id === s.rental_id); return r ? { name: `${docNumber("RES", r.number)} · ${r.title}`, to: `m/reservations/${r.id}`, place: r.delivery_address } : null; }
       if (s.booking_id) { const b = bookings?.find((x) => x.id === s.booking_id); return b ? { name: b.title, to: `m/bookings/${b.id}`, place: null } : null; }

@@ -71,6 +71,8 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     minisessions: lazy(() => import("@/pages/photo/MinisessionsPage")),
     portfolio: lazy(() => import("@/pages/photo/PortfolioPage")),
     print_orders: lazy(() => import("@/pages/photo/PrintOrdersPage")),
+    // Montajes
+    installations: lazy(() => import("@/pages/installations/InstallationsPage")),
   },
 };
 

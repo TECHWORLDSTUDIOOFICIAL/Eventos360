@@ -12,7 +12,7 @@ export interface Worker {
 }
 export interface Unavailability { id: string; worker_id: string; starts_on: string; ends_on: string; reason: string | null }
 export interface Shift {
-  id: string; workspace_id: string; event_id: string | null; rental_id: string | null; booking_id: string | null; position: string;
+  id: string; workspace_id: string; event_id: string | null; rental_id: string | null; booking_id: string | null; installation_id?: string | null; position: string;
   starts_at: string; ends_at: string; needed: number; location: string | null; instructions: string | null; rate: number | null;
   pay_type: PayType | null; notes: string | null; created_at: string;
 }

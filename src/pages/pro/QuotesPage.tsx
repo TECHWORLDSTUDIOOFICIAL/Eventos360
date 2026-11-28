@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarCheck, Check, Copy, FileSignature, FileText, ImagePlus, MessageCircle, Plus, Printer, Search, Send, Trash2, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Hammer, Check, Copy, FileSignature, FileText, ImagePlus, MessageCircle, Plus, Printer, Search, Send, Trash2, UtensilsCrossed, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { unwrap } from "@/lib/queries";
 import { publicMediaUrl, uploadImage, useEvents } from "@/lib/events";
@@ -146,6 +146,7 @@ function QuoteEditor({ id }: { id: string }) {
   const { data: pitems } = usePackageItems(ws.id);
   const hasMenus = modules.some((m) => m.module_key === "menus");
   const hasOrders = modules.some((m) => m.module_key === "orders");
+  const hasInstallations = modules.some((m) => m.module_key === "installations");
   const { data: menus } = useMenus(ws.id, hasMenus);
   const { data: menuItems } = useMenuItems(ws.id, hasMenus);
   const { data: tiers } = usePriceTiers(ws.id, hasMenus);
@@ -253,6 +254,7 @@ function QuoteEditor({ id }: { id: string }) {
           {!readOnly && q.status === "accepted" && <>
             {hasRentals && <Link to={base(`m/reservations/nueva?cotizacion=${id}`)}><Button variant="secondary" icon={<CalendarCheck className="size-4" />}>Crear reservación</Button></Link>}
             {hasOrders && (items.data ?? []).some((x) => (x as QuoteItem & { menu_id?: string | null }).menu_id) && <Link to={base(`m/orders/nuevo?cotizacion=${id}`)}><Button variant="secondary" icon={<UtensilsCrossed className="size-4" />}>Crear pedido de catering</Button></Link>}
+            {hasInstallations && <Link to={base(`m/installations?cotizacion=${id}`)}><Button variant="secondary" icon={<Hammer className="size-4" />}>Crear montaje</Button></Link>}
             <Link to={base(`m/contracts/nuevo?cotizacion=${id}`)}><Button variant="secondary" icon={<FileSignature className="size-4" />}>Crear contrato</Button></Link>
             <Button variant="accent" icon={<Wallet className="size-4" />} onClick={() => setPaying(true)}>Registrar pago</Button>
           </>}

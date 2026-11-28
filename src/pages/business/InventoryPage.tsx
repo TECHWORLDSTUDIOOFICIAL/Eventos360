@@ -115,12 +115,14 @@ export default function InventoryPage() {
 }
 
 function ResourceDialog({ resource, categories, onClose }: { resource: Resource | null; categories: string[]; onClose: () => void }) {
-  const { ws, region } = useWorkspace();
+  const { ws, region, modules } = useWorkspace();
+  const hasInstallations = modules.some((m) => m.module_key === "installations");
   const invalidate = useInvalidateRental();
   const [f, setF] = useState({
     name: resource?.name ?? "", category: resource?.category ?? "", sku: resource?.sku ?? "", unit: resource?.unit ?? "unidad",
     total_qty: String(resource?.total_qty ?? ""), rent_price: String(resource?.rent_price ?? ""), replacement_cost: resource?.replacement_cost == null ? "" : String(resource.replacement_cost),
     currency_code: resource?.currency_code ?? region.currency_code, description: resource?.description ?? "", notes: resource?.notes ?? "", is_active: resource?.is_active ?? true,
+    power_w: resource?.power_w == null ? "" : String(resource.power_w),
   });
   const [file, setFile] = useState<File | null>(null);
   const [removeImg, setRemoveImg] = useState(false);
@@ -143,6 +145,7 @@ function ResourceDialog({ resource, categories, onClose }: { resource: Resource 
         name: f.name.trim(), category: f.category.trim() || null, sku: f.sku.trim() || null, unit: f.unit, total_qty: qty,
         rent_price: Number(f.rent_price) || 0, replacement_cost: f.replacement_cost === "" ? null : Number(f.replacement_cost),
         currency_code: f.currency_code, description: f.description.trim() || null, notes: f.notes.trim() || null, is_active: f.is_active, image_path,
+        ...(hasInstallations ? { power_w: f.power_w === "" ? null : Math.round(Number(f.power_w)) } : {}),
       };
       const res = resource ? await supabase.from("resources").update(row).eq("id", resource.id) : await supabase.from("resources").insert({ ...row, workspace_id: ws.id });
       if (res.error) throw new Error(res.error.code === "23505" ? "Ya tienes otro artículo con ese código." : res.error.message);
@@ -190,6 +193,7 @@ function ResourceDialog({ resource, categories, onClose }: { resource: Resource 
             <Field label="Moneda">{(id) => <Select id={id} value={f.currency_code} onChange={(e) => set("currency_code", e.target.value)}><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (US$)</option></Select>}</Field>
           </div>
           <Field label="Costo de reposición" optional hint="Lo que cobras si se pierde o se daña.">{(id, d) => <Input id={id} aria-describedby={d} type="number" min={0} step="0.01" inputMode="decimal" value={f.replacement_cost} onChange={(e) => set("replacement_cost", e.target.value)} />}</Field>
+          {hasInstallations && <Field label="Consumo eléctrico (watts)" optional hint="Por unidad. Sirve para saber si la corriente del local alcanza.">{(id, d) => <Input id={id} aria-describedby={d} type="number" min={0} step={1} inputMode="numeric" value={f.power_w} onChange={(e) => set("power_w", e.target.value)} placeholder="Ej. 250" />}</Field>}
           <div className="sm:col-span-2"><Field label="Descripción" optional hint="Medidas, color, material. Aparece en cotizaciones.">{(id, d) => <Textarea id={id} aria-describedby={d} value={f.description} onChange={(e) => set("description", e.target.value)} />}</Field></div>
           <div className="sm:col-span-2"><Field label="Notas internas" optional>{(id) => <Textarea id={id} value={f.notes} onChange={(e) => set("notes", e.target.value)} className="min-h-16" />}</Field></div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.is_active} onChange={(e) => set("is_active", e.target.checked)} className="size-4 accent-ink" />Activo (se puede alquilar)</label>

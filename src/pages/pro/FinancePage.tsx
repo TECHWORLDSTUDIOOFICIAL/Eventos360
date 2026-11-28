@@ -10,6 +10,7 @@ import { useRentals } from "@/lib/rental";
 import { useAssignments, useShifts } from "@/lib/staff";
 import { useCateringOrders, useTastings } from "@/lib/catering";
 import { usePhotoSessions, usePrintOrders } from "@/lib/photoSessions";
+import { useInstallations } from "@/lib/installations";
 import { EXPENSE_CATEGORIES, useBusinessExpenses, type BusinessExpense } from "@/lib/catalog";
 import { CustomerSelect, SupplierSelect } from "@/components/QuickCreate";
 import { useBookings } from "@/lib/venues";
@@ -28,6 +29,7 @@ export default function FinancePage() {
   const { data: tastingRows } = useTastings(ws.id, modules.some((m) => m.module_key === "tastings"));
   const { data: sessionRows } = usePhotoSessions(ws.id, modules.some((m) => m.module_key === "minisessions"));
   const { data: printRows } = usePrintOrders(ws.id, modules.some((m) => m.module_key === "print_orders"));
+  const { data: installRows } = useInstallations(ws.id, modules.some((m) => m.module_key === "installations"));
   const { data: payments, isLoading } = usePayments(ws.id);
   const { data: quotes } = useQuotes(ws.id);
   const { data: events } = useEvents(ws.id);
@@ -71,7 +73,8 @@ export default function FinancePage() {
       event_id: q.event_id, currency_code: q.currency_code, date: (q.accepted_at ?? q.issue_date).slice(0, 10),
       net: Number(q.subtotal) - Math.min(Number(q.discount_amount), Number(q.subtotal)),
       // Costo: el mayor entre lo estimado en la cotización y lo que de verdad se compró en sus pedidos de catering
-      cost: Math.max(Number(q.cost_total ?? 0), (cateringRows ?? []).filter((o) => o.quote_id === q.id && o.status !== "canceled").reduce((t, o) => t + Number(o.cost_actual), 0)),
+      cost: Math.max(Number(q.cost_total ?? 0), (cateringRows ?? []).filter((o) => o.quote_id === q.id && o.status !== "canceled").reduce((t, o) => t + Number(o.cost_actual), 0)
+        + (installRows ?? []).filter((n) => n.quote_id === q.id && n.status !== "canceled").reduce((t, n) => t + Number(n.consumables_cost), 0)),
       gross: Number(q.total), retained: 0 })),
     ...(rentalRows ?? []).map((r) => ({ event_id: r.event_id, currency_code: r.currency_code, date: r.starts_at.slice(0, 10),
       net: Number(r.subtotal) - Math.min(Number(r.discount_amount), Number(r.subtotal)) + Number(r.damage_total), cost: 0, gross: Number(r.total) + Number(r.damage_total), retained: Number(r.deposit_retained) })),
@@ -88,7 +91,13 @@ export default function FinancePage() {
       date: new Date(s.starts_at).toISOString().slice(0, 10), net: Number(s.price), cost: 0, gross: Number(s.price), retained: 0 })),
     ...(printRows ?? []).filter((o) => ["paid", "printed", "delivered"].includes(o.status)).map((o) => ({ event_id: null as string | null, currency_code: o.currency_code,
       date: new Date(o.created_at).toISOString().slice(0, 10), net: Number(o.subtotal), cost: Number(o.cost_total), gross: Number(o.subtotal), retained: 0 })),
-  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Montajes: sin cotización su precio es la venta y los consumibles el costo; los cargos por daños siempre son venta
+    ...(installRows ?? []).filter((n) => ["confirmed", "installing", "installed", "dismantled"].includes(n.status)
+        && ((!n.quote_id && (Number(n.price) > 0 || Number(n.consumables_cost) > 0)) || Number(n.damage_total) > 0)).map((n) => {
+      const net = (n.quote_id ? 0 : Number(n.price)) + Number(n.damage_total);
+      return { event_id: n.event_id, currency_code: n.currency_code, date: new Date(n.ready_by).toISOString().slice(0, 10), net, cost: n.quote_id ? 0 : Number(n.consumables_cost), gross: net, retained: 0 };
+    }),
+  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Abrir en la moneda donde hay movimientos (si todo está en dólares, no mostrar córdobas en cero)
   useEffect(() => {

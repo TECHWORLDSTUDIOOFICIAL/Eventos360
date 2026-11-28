@@ -51,7 +51,7 @@ export const MODULES: Record<string, ModuleMeta> = {
   deliveries: m(Truck, "Entregas, transporte y control de salida.", null),
   returns: m(RotateCcw, "Devoluciones, revisión y depósitos de garantía.", null),
   maintenance: m(Wrench, "Daños, limpieza y mantenimiento.", null),
-  installations: m(Hammer, "Montajes, instalación y desmontaje.", 7),
+  installations: m(Hammer, "Montajes: diseño por zonas aprobado por el cliente, lista de carga, cuadrilla, vehículos y desmontaje.", 11),
   venues: m(Building2, "Espacios: capacidad por montaje, comodidades, fotos y reglas de uso.", null),
   venue_rates: m(Receipt, "Tarifas por día y temporada, hora extra y garantía.", null),
   bookings: m(CalendarCheck, "Consultas, apartados y reservas de tus espacios, sin dobles reservas.", null),
@@ -79,7 +79,7 @@ const IMPLEMENTED: Record<string, string[]> = {
   personal: ["home", "my_event", "guests", "invitations", "budget", "suppliers", "seating", "schedule", "tasks", "inspiration", "reports"],
   professional: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports"],
   business: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports",
-    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables", "sessions", "minisessions", "portfolio", "print_orders"],
+    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables", "sessions", "minisessions", "portfolio", "print_orders", "installations"],
 };
 
 export function moduleMeta(key: string, kind?: string): ModuleMeta {
