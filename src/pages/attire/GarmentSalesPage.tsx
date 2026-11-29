@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Ban, Lock, Pencil, Plus, Search, ShoppingBag, Tag, Trash2, Truck, Undo2, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Lock, Pencil, Plus, Printer, RotateCcw, Search, ShoppingBag, Tag, Trash2, Truck, Undo2, Wallet } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { unwrap } from "@/lib/queries";
 import { useEvents } from "@/lib/events";
-import { docNumber, useCustomers, usePayments, type Payment } from "@/lib/pro";
+import { PAYMENT_KIND, docNumber, useCustomers, usePayments, type Payment } from "@/lib/pro";
 import {
-  SALE_PREFIX, SALE_STATUS, productLabel, useGarmentSaleItems, useGarmentSales, useInvalidateSales, useSaleProducts, useSaleStock,
-  type GarmentSale, type GarmentSaleItem, type SaleProduct, type SaleStatus,
+  SALE_PREFIX, SALE_STATUS, productLabel, useGarmentSaleItems, useGarmentSales, useInvalidateSales, useSaleProducts, useSaleReturnItems, useSaleReturns, useSaleStock,
+  type GarmentSale, type GarmentSaleItem, type SaleProduct, type SaleReturn, type SaleReturnItem, type SaleStatus,
 } from "@/lib/garmentSales";
 import { FITTING_KIND, FITTING_STATUS, useAdjustments, useFittings } from "@/lib/attire";
 import { formatDate, formatMoney, plural } from "@/lib/format";
@@ -42,6 +42,7 @@ function SaleList() {
   const [params, setParams] = useSearchParams();
   const { data, isLoading } = useGarmentSales(ws.id);
   const { data: customers } = useCustomers(ws.id);
+  const { data: returns } = useSaleReturns(ws.id);
   const [q, setQ] = useState("");
   const tab = TABS.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "activas";
   const setTab = (k: string) => setParams(k === "activas" ? {} : { tab: k }, { replace: true });
@@ -86,6 +87,7 @@ function SaleList() {
                         : s.deliver_on ? ` · entrega ${formatDate(`${s.deliver_on}T12:00:00Z`, { timeZone: "UTC" })}` : ""}</span>
                     </span>
                     <span className="font-semibold tabular-nums">{formatMoney(Number(s.total), s.currency_code, region.locale)}</span>
+                    {returns?.some((r) => r.sale_id === s.id) && <Badge tone="warn">Con devolución</Badge>}
                     <StatusBadge s={s} />
                   </Link>
                 </li>
@@ -279,8 +281,10 @@ function SaleEditor({ id }: { id: string }) {
   const { data: fittings } = useFittings(ws.id, hasFittings);
   const { data: adjustments } = useAdjustments(ws.id, hasFittings);
   const payments = usePayments(ws.id);
+  const { data: allReturns } = useSaleReturns(ws.id);
+  const { data: allReturnItems } = useSaleReturnItems(ws.id);
   const [msg, setMsg] = useState<{ tone: "ok" | "danger" | "info"; text: string } | null>(null);
-  const [dialog, setDialog] = useState<"deliver" | "pay" | null>(null);
+  const [dialog, setDialog] = useState<"deliver" | "pay" | "return" | null>(null);
   const [f, setF] = useState<Partial<GarmentSale>>({});
   useEffect(() => { if (sale.data) setF(sale.data); }, [sale.data]);
 
@@ -292,12 +296,16 @@ function SaleEditor({ id }: { id: string }) {
   const money = (n: number) => formatMoney(n, s.currency_code, region.locale);
   const editable = !readOnly && (s.status === "draft" || s.status === "reserved");
   const mine = (payments.data ?? []).filter((p: Payment & { garment_sale_id?: string | null }) => p.garment_sale_id === s.id);
+  const returns = (allReturns ?? []).filter((r) => r.sale_id === s.id);
+  const returnedGross = returns.reduce((t, r) => t + Number(r.net_amount) + Number(r.tax_amount), 0);
+  const returnedNet = returns.reduce((t, r) => t + Number(r.net_amount), 0);
+  const costRecovered = returns.reduce((t, r) => t + Number(r.cost_recovered), 0);
   const paid = mine.filter((p) => p.currency_code === s.currency_code).reduce((t, p) => t + Number(p.amount), 0);
-  const balance = Number(s.total) - paid;
+  const balance = Number(s.total) - returnedGross - paid;
   const advance = Math.round(Number(s.total) * Number(s.advance_pct)) / 100;
   const adjCost = (adjustments ?? []).filter((a) => a.garment_sale_id === s.id && a.currency_code === s.currency_code).reduce((t, a) => t + Number(a.cost), 0);
-  const net = Number(s.subtotal) - Math.min(Number(s.discount_amount), Number(s.subtotal));
-  const cost = Number(s.cost_total) + adjCost;
+  const net = Number(s.subtotal) - Math.min(Number(s.discount_amount), Number(s.subtotal)) - returnedNet;
+  const cost = Number(s.cost_total) + adjCost - costRecovered;
   const pendingAdj = (adjustments ?? []).filter((a) => a.garment_sale_id === s.id && a.status !== "done").length;
 
   async function save(patch: Partial<GarmentSale>) {
@@ -333,6 +341,8 @@ function SaleEditor({ id }: { id: string }) {
         title={s.title}
         description={customer ? <Link to={base(`m/customers/${customer.id}`)} className="hover:underline">{customer.name}</Link> : null}
         actions={<>
+          {s.status !== "canceled" && <Link to={base(`imprimir/venta?id=${id}`)}><Button variant="secondary" icon={<Printer className="size-4" />}>Comprobante</Button></Link>}
+          {!readOnly && s.status === "delivered" && <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setDialog("return")}>Registrar devolución</Button>}
           {!readOnly && s.status === "draft" && <Button variant="secondary" icon={<Lock className="size-4" />} onClick={() => void setStatus("reserved")}>Apartar prendas</Button>}
           {!readOnly && (s.status === "draft" || s.status === "reserved") && <Button variant="accent" icon={<Truck className="size-4" />} onClick={() => {
             if (pendingAdj && !confirm(`Hay ${plural(pendingAdj, "ajuste pendiente", "ajustes pendientes")} de sastrería. ¿Entregar de todas formas?`)) return;
@@ -346,6 +356,7 @@ function SaleEditor({ id }: { id: string }) {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6 [&>*]:min-w-0">
           <ItemsCard sale={s} items={items.data ?? []} editable={editable} money={money} showCost={hasFinance} onError={(t) => setMsg({ tone: "danger", text: t })} />
+          {returns.length > 0 && <ReturnsCard returns={returns} lines={allReturnItems ?? []} items={items.data ?? []} money={money} />}
           {hasFittings && s.status !== "canceled" && <>
             <Card>
               <CardHeader title="Pruebas" description="Citas del cliente para probarse la prenda antes de entregarla."
@@ -376,10 +387,11 @@ function SaleEditor({ id }: { id: string }) {
               {Number(s.discount_amount) > 0 && <div className="flex justify-between"><dt className="text-muted">Descuento</dt><dd className="tabular-nums">−{money(Math.min(Number(s.discount_amount), Number(s.subtotal)))}</dd></div>}
               {Number(s.tax_rate) > 0 && <div className="flex justify-between"><dt className="text-muted">IVA ({Number(s.tax_rate)}%)</dt><dd className="tabular-nums">{money(Number(s.tax_amount))}</dd></div>}
               <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="font-display text-2xl tabular-nums">{money(Number(s.total))}</dd></div>
+              {returnedGross > 0 && <div className="flex justify-between text-warn"><dt>Devuelto (con IVA)</dt><dd className="tabular-nums">−{money(returnedGross)}</dd></div>}
               {Number(s.advance_pct) > 0 && s.status !== "delivered" && <div className="flex justify-between text-[var(--accent)]"><dt>Anticipo ({Number(s.advance_pct)}%)</dt><dd className="font-semibold tabular-nums">{money(advance)}</dd></div>}
               {hasFinance && <>
                 <div className="flex justify-between border-t border-line pt-2"><dt className="text-muted">Pagado</dt><dd className="tabular-nums">{money(paid)}</dd></div>
-                <div className={cx("flex justify-between font-semibold", balance > 0.004 ? "text-warn" : "text-ok")}><dt>{balance > 0.004 ? "Saldo pendiente" : "Pagado por completo"}</dt><dd className="tabular-nums">{money(Math.max(0, balance))}</dd></div>
+                <div className={cx("flex justify-between font-semibold", balance > 0.004 ? "text-warn" : "text-ok")}><dt>{balance > 0.004 ? "Saldo pendiente" : balance < -0.004 ? "A favor del cliente" : "Pagado por completo"}</dt><dd className="tabular-nums">{money(Math.abs(balance) > 0.004 ? Math.abs(balance) : 0)}</dd></div>
               </>}
             </dl>
             {hasFinance && !readOnly && s.status !== "canceled" && (
@@ -387,7 +399,7 @@ function SaleEditor({ id }: { id: string }) {
             )}
             {hasFinance && mine.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-line pt-3 text-xs text-muted">
-                {mine.map((p) => <li key={p.id} className="flex justify-between"><span>{formatDate(`${p.paid_at}T12:00:00Z`, { timeZone: "UTC" })}</span><span className="tabular-nums">{formatMoney(Number(p.amount), p.currency_code, region.locale)}</span></li>)}
+                {mine.map((p) => <li key={p.id} className="flex justify-between"><span>{formatDate(`${p.paid_at}T12:00:00Z`, { timeZone: "UTC" })}</span><span className={cx("tabular-nums", Number(p.amount) < 0 && "text-warn")}>{p.kind === "refund" ? `${PAYMENT_KIND.refund} ` : ""}{formatMoney(Number(p.amount), p.currency_code, region.locale)}</span></li>)}
               </ul>
             )}
           </Card>
@@ -395,8 +407,9 @@ function SaleEditor({ id }: { id: string }) {
             <Card className="p-5">
               <h3 className="mb-3 font-semibold">Ganancia real</h3>
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between"><dt className="text-muted">Venta sin IVA</dt><dd className="tabular-nums">{money(net)}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted">Costo de las prendas y servicios</dt><dd className="tabular-nums">−{money(Number(s.cost_total))}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">Venta sin IVA</dt><dd className="tabular-nums">{money(net + returnedNet)}</dd></div>
+                {returnedNet > 0 && <div className="flex justify-between"><dt className="text-muted">Devoluciones</dt><dd className="tabular-nums text-warn">−{money(returnedNet)}</dd></div>}
+                <div className="flex justify-between"><dt className="text-muted">Costo de las prendas y servicios</dt><dd className="tabular-nums">−{money(Number(s.cost_total) - costRecovered)}</dd></div>
                 {adjCost > 0 && <div className="flex justify-between"><dt className="text-muted">Ajustes de sastrería</dt><dd className="tabular-nums">−{money(adjCost)}</dd></div>}
                 <div className={cx("flex justify-between border-t border-line pt-2 font-semibold", net - cost < 0 ? "text-danger" : "text-ok")}><dt>Ganancia</dt>
                   <dd className="tabular-nums">{money(net - cost)}{net > 0 ? ` · ${Math.round(((net - cost) / net) * 100)}%` : ""}</dd></div>
@@ -429,6 +442,8 @@ function SaleEditor({ id }: { id: string }) {
         setDialog(null);
         if (await save({ status: "delivered", received_by: who || null })) setMsg({ tone: "ok", text: "Entrega registrada: las prendas salieron de tus existencias." });
       }} />}
+      {dialog === "return" && <ReturnDialog sale={s} items={items.data ?? []} lines={allReturnItems ?? []} paid={paid} onClose={() => setDialog(null)}
+        onDone={() => { setDialog(null); setMsg({ tone: "ok", text: "Devolución registrada." }); }} />}
       {dialog === "pay" && <PaymentDialog defaults={{ customer_id: s.customer_id, event_id: s.event_id, garment_sale_id: s.id, currency_code: s.currency_code,
         amount: Math.max(0, Math.round((paid > 0 ? balance : advance || balance) * 100) / 100) || undefined, kind: paid > 0 ? "final" : "deposit" }}
         onClose={() => setDialog(null)} onSaved={() => { setDialog(null); void qc.invalidateQueries({ queryKey: ["payments", ws.id] }); setMsg({ tone: "ok", text: "Pago registrado." }); }} />}
@@ -578,5 +593,97 @@ function ItemsCard({ sale: s, items, editable, money, showCost, onError }: {
         </div>
       )}
     </Card>
+  );
+}
+
+// ------------------------------------------------------------------ Devoluciones
+function ReturnsCard({ returns, lines, items, money }: { returns: SaleReturn[]; lines: SaleReturnItem[]; items: GarmentSaleItem[]; money: (n: number) => string }) {
+  return (
+    <Card>
+      <CardHeader title="Devoluciones" description="Lo que el cliente regresó. Lo que vuelve en buen estado regresa a tus existencias." />
+      <ul className="divide-y divide-line border-t border-line">{returns.map((r) => (
+        <li key={r.id} className="px-5 py-3 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold">{formatDate(`${r.returned_on}T12:00:00Z`, { timeZone: "UTC" })} · {r.reason}</span>
+            <span className="tabular-nums text-muted">{Number(r.refund_amount) > 0 ? `Reembolso ${money(Number(r.refund_amount))}` : "Sin reembolso"}</span>
+          </div>
+          <ul className="mt-1 text-xs text-muted">{lines.filter((l) => l.return_id === r.id).map((l) => {
+            const it = items.find((i) => i.id === l.sale_item_id);
+            return <li key={l.id}>{l.quantity} × {it?.description ?? "Prenda"} · {it?.product_id ? (l.restock ? "volvió a la tienda" : "no vuelve a la venta (dañada)") : "servicio"}</li>;
+          })}</ul>
+        </li>))}
+      </ul>
+    </Card>
+  );
+}
+
+const REFUND_METHODS: Record<string, string> = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta", deposito: "Depósito", billetera: "Billetera electrónica", otro: "Otro" };
+
+function ReturnDialog({ sale: s, items, lines, paid, onClose, onDone }: {
+  sale: GarmentSale; items: GarmentSaleItem[]; lines: SaleReturnItem[]; paid: number; onClose: () => void; onDone: () => void;
+}) {
+  const { region } = useWorkspace();
+  const invalidate = useInvalidateSales();
+  const left = (it: GarmentSaleItem) => it.quantity - lines.filter((l) => l.sale_item_id === it.id).reduce((t, l) => t + l.quantity, 0);
+  const avail = items.filter((it) => left(it) > 0);
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [restock, setRestock] = useState<Record<string, boolean>>({});
+  const [reason, setReason] = useState("");
+  const [refund, setRefund] = useState("");
+  const [method, setMethod] = useState("efectivo");
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const money = (n: number) => formatMoney(n, s.currency_code, region.locale);
+  const ratio = Number(s.subtotal) > 0 ? (Number(s.subtotal) - Math.min(Number(s.discount_amount), Number(s.subtotal))) / Number(s.subtotal) : 0;
+  const listValue = avail.reduce((t, it) => t + (Number(qty[it.id]) || 0) * Number(it.unit_price), 0);
+  const netValue = Math.round(listValue * ratio * 100) / 100;
+  const value = Math.round(netValue * (1 + Number(s.tax_rate) / 100) * 100) / 100;
+  const maxRefund = Math.max(0, Math.min(value, paid));
+  useEffect(() => { if (!touched) setRefund(maxRefund ? String(maxRefund) : ""); }, [maxRefund, touched]);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const sel = avail.filter((it) => Number(qty[it.id]) > 0).map((it) => ({ item: it.id, qty: Number(qty[it.id]), restock: it.product_id ? restock[it.id] ?? true : false }));
+    if (!sel.length) return setError("Indica cuántas devuelve de al menos una prenda.");
+    if (sel.some((x) => !Number.isInteger(x.qty) || x.qty > left(avail.find((i) => i.id === x.item)!))) return setError("Revisa las cantidades: no pueden ser más de las vendidas.");
+    if (reason.trim().length < 2) return setError("Escribe el motivo.");
+    const r = Number(refund) || 0;
+    if (r > maxRefund + 0.004) return setError(`El reembolso puede ser como máximo ${money(maxRefund)}.`);
+    setBusy(true); setError(null);
+    const { error: er } = await supabase.rpc("register_sale_return", { p_sale: s.id, p_items: sel, p_reason: reason.trim(), p_refund: r, p_method: method });
+    setBusy(false);
+    if (er) return setError(er.message);
+    await invalidate(); onDone();
+  }
+  return (
+    <Dialog open onClose={onClose} title="Registrar devolución" wide
+      footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit" form="return-form" variant="accent" loading={busy} icon={<RotateCcw className="size-4" />}>Registrar</Button></>}>
+      <form id="return-form" onSubmit={submit} className="space-y-4">
+        {!avail.length ? <Alert tone="info">Todo lo de esta venta ya fue devuelto.</Alert> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] text-sm">
+              <thead className="border-b border-line text-left text-xs text-muted"><tr><th className="py-2 font-medium">Prenda</th><th className="px-2 py-2 text-right font-medium">Devuelve</th><th className="py-2 pl-3 font-medium">Estado</th></tr></thead>
+              <tbody className="divide-y divide-line">{avail.map((it) => (
+                <tr key={it.id}>
+                  <td className="py-2"><div className="font-medium">{it.description}</div><div className="text-xs text-muted">Vendidas {it.quantity}{left(it) < it.quantity ? ` · ya devueltas ${it.quantity - left(it)}` : ""} · {money(Number(it.unit_price))} c/u</div></td>
+                  <td className="px-2 py-2 text-right"><Input type="number" min={0} max={left(it)} step={1} value={qty[it.id] ?? ""} placeholder="0" aria-label={`Cantidad devuelta de ${it.description}`}
+                    onChange={(e) => setQty({ ...qty, [it.id]: e.target.value })} className="ml-auto h-8 w-20 text-right" /></td>
+                  <td className="py-2 pl-3">{it.product_id ? <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={restock[it.id] ?? true} onChange={(e) => setRestock({ ...restock, [it.id]: e.target.checked })} />Buen estado: vuelve a la tienda</label>
+                    : <span className="text-xs text-muted">Servicio</span>}</td>
+                </tr>))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Field label="Motivo">{(id) => <Input id={id} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej. no le quedó la talla, defecto de fábrica…" />}</Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Reembolso al cliente" hint={value > 0 ? `Valor de lo devuelto: ${money(value)} (IVA incluido). Ha pagado ${money(paid)}.` : "Puede ser 0 si se cambia por otra prenda."}>{(id, d) =>
+            <Input id={id} aria-describedby={d} type="number" min={0} step="0.01" value={refund} onChange={(e) => { setTouched(true); setRefund(e.target.value); }} />}</Field>
+          <Field label="Cómo se le devuelve">{(id) => <Select id={id} value={method} onChange={(e) => setMethod(e.target.value)}>{Object.entries(REFUND_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
+        </div>
+        <p className="text-xs text-muted">La devolución resta de tus ventas en la fecha de hoy. Lo que vuelve a la tienda se suma a tus existencias y recuperas su costo. Esta acción no se puede deshacer.</p>
+        {error && <Alert tone="danger">{error}</Alert>}
+      </form>
+    </Dialog>
   );
 }

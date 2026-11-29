@@ -17,6 +17,11 @@ export interface GarmentSaleItem {
   id: string; sale_id: string; product_id: string | null; sort: number; description: string; quantity: number;
   unit_price: number; unit_cost: number; line_total: number; cost_line: number;
 }
+export interface SaleReturn {
+  id: string; sale_id: string; returned_on: string; reason: string; subtotal: number; net_amount: number; tax_amount: number;
+  cost_recovered: number; refund_amount: number; payment_id: string | null; created_at: string;
+}
+export interface SaleReturnItem { id: string; return_id: string; sale_item_id: string; quantity: number; restock: boolean }
 export interface SaleStock { product_id: string; stock: number; committed: number; available: number }
 
 export const SALE_STATUS: Record<SaleStatus, { label: string; tone: "neutral" | "info" | "ok" | "warn" | "danger"; hint: string }> = {
@@ -58,7 +63,21 @@ export const useGarmentSaleItems = (saleId: string | undefined) =>
     queryFn: async () => unwrap<GarmentSaleItem[]>(await supabase.from("garment_sale_items").select("*").eq("sale_id", saleId!).order("sort").order("id")),
   });
 
-export const SALE_KEYS = ["garment-sales", "garment-sale", "garment-sale-items", "sale-products", "sale-stock"];
+/** Devoluciones del negocio (para Finanzas) o de una venta, con sus líneas. */
+export const useSaleReturns = (wsId: string, enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ["sale-returns", wsId],
+    queryFn: async () => unwrap<SaleReturn[]>(await supabase.from("garment_sale_returns").select("*").eq("workspace_id", wsId).order("returned_on")),
+  });
+export const useSaleReturnItems = (wsId: string, enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ["sale-return-items", wsId],
+    queryFn: async () => unwrap<SaleReturnItem[]>(await supabase.from("garment_sale_return_items").select("*").eq("workspace_id", wsId)),
+  });
+
+export const SALE_KEYS = ["garment-sales", "garment-sale", "garment-sale-items", "sale-products", "sale-stock", "sale-returns", "sale-return-items", "payments"];
 export function useInvalidateSales() {
   const qc = useQueryClient();
   return () => Promise.all(SALE_KEYS.map((k) => qc.invalidateQueries({ queryKey: [k] })));

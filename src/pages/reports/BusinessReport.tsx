@@ -13,7 +13,7 @@ import { Alert, Button, Card, CardHeader, EmptyState, Input, PageHeader, Select,
 import { KPI, MonthColumns, RankBars } from "./charts";
 
 const METHODS: Record<string, string> = { transferencia: "Transferencia", deposito: "Depósito", efectivo: "Efectivo", tarjeta: "Tarjeta", billetera: "Billetera electrónica", otro: "Otro" };
-const ITEM_KIND: Record<string, string> = { package: "Paquete", catalog: "Catálogo", line: "", rental: "Alquiler", booking: "Salón / extra" };
+const ITEM_KIND: Record<string, string> = { package: "Paquete", catalog: "Catálogo", line: "", rental: "Alquiler", booking: "Salón / extra", sale: "Prenda vendida" };
 type Tab = "resumen" | "ventas" | "cobros" | "gastos" | "operacion";
 
 /** Reportes del negocio: resultado, ventas, cobros, gastos, personal y operación del período. */

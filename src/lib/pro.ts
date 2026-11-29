@@ -28,7 +28,7 @@ export interface Contract {
   template: ContractStyle; include_provider_signature: boolean; accepted_signature: string | null;
 }
 export interface Payment {
-  id: string; customer_id: string; event_id: string | null; quote_id: string | null; rental_id?: string | null; booking_id?: string | null; garment_sale_id?: string | null; kind: "deposit" | "installment" | "final" | "other";
+  id: string; customer_id: string; event_id: string | null; quote_id: string | null; rental_id?: string | null; booking_id?: string | null; garment_sale_id?: string | null; kind: "deposit" | "installment" | "final" | "other" | "refund";
   amount: number; currency_code: string; method: string; reference: string | null; paid_at: string; notes: string | null;
 }
 export interface CalendarItem {
@@ -48,7 +48,7 @@ export const CONTRACT_STATUS = {
   draft: { label: "Borrador", tone: "neutral" as const }, sent: { label: "Enviado", tone: "info" as const },
   accepted: { label: "Firmado", tone: "ok" as const }, canceled: { label: "Cancelado", tone: "danger" as const },
 };
-export const PAYMENT_KIND: Record<Payment["kind"], string> = { deposit: "Anticipo", installment: "Cuota", final: "Pago final", other: "Otro" };
+export const PAYMENT_KIND: Record<Payment["kind"], string> = { deposit: "Anticipo", installment: "Cuota", final: "Pago final", other: "Otro", refund: "Reembolso" };
 export const CALENDAR_KIND: Record<CalendarItem["kind"], { label: string; color: string }> = {
   meeting: { label: "Reunión", color: "#3d4fc4" }, delivery: { label: "Entrega", color: "#0f7468" }, payment: { label: "Cobro / pago", color: "#b9802a" },
   visit: { label: "Visita al lugar", color: "#c2416b" }, other: { label: "Otro", color: "#6f6680" },

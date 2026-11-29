@@ -12,7 +12,7 @@ import { useCateringOrders, useTastings } from "@/lib/catering";
 import { usePhotoSessions, usePrintOrders } from "@/lib/photoSessions";
 import { useInstallations } from "@/lib/installations";
 import { useAdjustments } from "@/lib/attire";
-import { useGarmentSales } from "@/lib/garmentSales";
+import { useGarmentSales, useSaleReturns } from "@/lib/garmentSales";
 import { EXPENSE_CATEGORIES, useBusinessExpenses, type BusinessExpense } from "@/lib/catalog";
 import { CustomerSelect, SupplierSelect } from "@/components/QuickCreate";
 import { useBookings } from "@/lib/venues";
@@ -34,6 +34,7 @@ export default function FinancePage() {
   const { data: adjRows } = useAdjustments(ws.id, modules.some((m) => m.module_key === "fittings"));
   const { data: installRows } = useInstallations(ws.id, modules.some((m) => m.module_key === "installations"));
   const { data: saleRows } = useGarmentSales(ws.id, modules.some((m) => m.module_key === "garment_sales"));
+  const { data: returnRows } = useSaleReturns(ws.id, modules.some((m) => m.module_key === "garment_sales"));
   const { data: payments, isLoading } = usePayments(ws.id);
   const { data: quotes } = useQuotes(ws.id);
   const { data: events } = useEvents(ws.id);
@@ -107,10 +108,13 @@ export default function FinancePage() {
       net: Number(s.subtotal) - Math.min(Number(s.discount_amount), Number(s.subtotal)),
       cost: Number(s.cost_total) + (adjRows ?? []).filter((a) => a.garment_sale_id === s.id && a.currency_code === s.currency_code).reduce((t, a) => t + Number(a.cost), 0),
       gross: Number(s.total), retained: 0 })),
+    // Devoluciones: restan venta (sin IVA) en su fecha y recuperan el costo de lo que volvió a la tienda
+    ...(returnRows ?? []).map((r) => { const s = saleRows?.find((x) => x.id === r.sale_id); return s ? { event_id: s.event_id, currency_code: s.currency_code, date: r.returned_on,
+      net: -Number(r.net_amount), cost: -Number(r.cost_recovered), gross: -(Number(r.net_amount) + Number(r.tax_amount)), retained: 0 } : null; }).filter((x): x is NonNullable<typeof x> => !!x),
     // Ajustes de sastrería sin reservación ni venta: solo costo
     ...(adjRows ?? []).filter((a) => !a.rental_id && !a.garment_sale_id && Number(a.cost) > 0).map((a) => ({ event_id: null as string | null, currency_code: a.currency_code,
       date: new Date(a.done_at ?? a.created_at).toISOString().slice(0, 10), net: 0, cost: Number(a.cost), gross: 0, retained: 0 })),
-  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows, adjRows, saleRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows, adjRows, saleRows, returnRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Abrir en la moneda donde hay movimientos (si todo está en dólares, no mostrar córdobas en cero)
   useEffect(() => {
@@ -255,7 +259,7 @@ export default function FinancePage() {
                     <span className="block truncate text-xs text-muted">{[PAYMENT_KIND[p.kind], METHODS[p.method], evName(p.event_id), p.reference && `Ref. ${p.reference}`].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="font-semibold tabular-nums">{formatMoney(Number(p.amount), p.currency_code, region.locale)}</span>
-                  {!readOnly && <button onClick={() => setEditing(p)} className="rounded-lg p-1.5 text-muted hover:bg-ink/5" aria-label="Editar pago"><Pencil className="size-4" /></button>}
+                  {!readOnly && p.kind !== "refund" && <button onClick={() => setEditing(p)} className="rounded-lg p-1.5 text-muted hover:bg-ink/5" aria-label="Editar pago"><Pencil className="size-4" /></button>}
                 </li>
               ))}
             </ul>
@@ -417,7 +421,7 @@ export function PaymentDialog({ payment, defaults, onClose, onSaved }: {
         <Field label="Cliente">{(id) => <CustomerSelect id={id} value={f.customer_id} onChange={(v) => setF((s) => ({ ...s, customer_id: v, event_id: "", quote_id: "", rental_id: "", booking_id: "", garment_sale_id: "" }))} />}</Field>
         <Field label="Evento" optional>{(id) => <Select id={id} value={f.event_id} onChange={(e) => set("event_id", e.target.value)}><option value="">Sin evento</option>{(events ?? []).filter((e) => e.customer_id === f.customer_id).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>}</Field>
         <Field label="Cotización" optional>{(id) => <Select id={id} value={f.quote_id} onChange={(e) => set("quote_id", e.target.value)}><option value="">Ninguna</option>{(quotes ?? []).filter((q) => q.customer_id === f.customer_id).map((q) => <option key={q.id} value={q.id}>{docNumber("COT", q.number)} · {q.title}</option>)}</Select>}</Field>
-        <Field label="Tipo">{(id) => <Select id={id} value={f.kind} onChange={(e) => set("kind", e.target.value)}>{Object.entries(PAYMENT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
+        <Field label="Tipo">{(id) => <Select id={id} value={f.kind} onChange={(e) => set("kind", e.target.value)}>{Object.entries(PAYMENT_KIND).filter(([k]) => k !== "refund").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
         <div className="grid grid-cols-[1fr_150px] gap-2">
           <Field label="Monto">{(id) => <Input id={id} type="number" min="0.01" step="0.01" inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} />}</Field>
           <Field label="Moneda">{(id) => <Select id={id} value={f.currency_code} onChange={(e) => set("currency_code", e.target.value)}><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (US$)</option></Select>}</Field>
