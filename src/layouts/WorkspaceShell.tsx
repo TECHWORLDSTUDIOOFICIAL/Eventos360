@@ -72,12 +72,12 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
     cx("flex items-center gap-3 rounded-xl px-3 py-2 text-[14.5px] font-medium transition",
-      isActive ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-ink-soft hover:bg-ink/5 hover:text-ink");
+      isActive ? "relative bg-[var(--accent-soft)] font-semibold text-[var(--accent)] before:absolute before:left-0 before:top-1/2 before:h-5 before:w-1 before:-translate-y-1/2 before:rounded-r-full before:bg-orange" : "text-ink-soft hover:bg-ink/5 hover:text-ink");
 
   const nav = (
     <nav className="flex h-full flex-col">
       <div className="px-4 pb-4 pt-5">
-        <Link to={base}><Logo suffix={meta.short} /></Link>
+        <Link to={base} aria-label="Eventos360, inicio"><Logo suffix={meta.short} height={30} /></Link>
       </div>
       <Link to="/espacios" className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-line bg-paper/60 px-3 py-2.5 hover:border-line-strong">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--accent)] font-display font-semibold text-white">{ws.name.charAt(0).toUpperCase()}</span>
@@ -127,7 +127,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
 
       {/* Barra superior móvil */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-card/95 px-4 py-3 backdrop-blur lg:hidden print:hidden">
-        <Link to={base}><Logo suffix={meta.short} /></Link>
+        <Link to={base} className="min-w-0" aria-label="Eventos360, inicio"><Logo suffix={meta.short} height={26} /></Link>
         <button onClick={() => setDrawer(true)} className="rounded-lg p-2 hover:bg-ink/5" aria-label="Abrir menú"><Menu className="size-5" /></button>
       </div>
       {drawer && (

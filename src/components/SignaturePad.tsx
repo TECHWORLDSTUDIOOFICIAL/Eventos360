@@ -23,7 +23,7 @@ export function SignaturePad({ onChange, height = 180, className }: { onChange: 
       ctx.scale(ratio, ratio);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.strokeStyle = "#1d1530";
+      ctx.strokeStyle = "#0b1a33";
       ctx.lineWidth = 2.4;
       setEmpty(true);
       onChange(null);

@@ -47,7 +47,7 @@ export default function PublicDocument({ kind }: { kind: "quote" | "contract" })
           {kind === "quote" ? <QuoteView data={data} biz={biz} b={b} token={token!} onDone={() => void refetch()} />
             : <ContractView data={data} biz={biz} b={b} token={token!} onDone={() => void refetch()} />}
         </article>
-        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted print:hidden">Documento generado con <Logo className="scale-75" /></p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted print:hidden">Documento generado con <Logo height={18} /></p>
       </div>
     </div>
   );

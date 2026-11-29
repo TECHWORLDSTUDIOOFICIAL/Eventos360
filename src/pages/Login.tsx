@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Building2, Camera, ChefHat, Eye, EyeOff, Heart, Hammer, PlayCircle, Shirt, Sofa, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
@@ -9,7 +9,8 @@ import { Alert, Button, Field, Input } from "@/components/ui";
 
 export default function Login() {
   const { session, profile, signIn, signInDemo, signOut, loading } = useAuth();
-  const [picking, setPicking] = useState(false);
+  const [params] = useSearchParams();
+  const [picking, setPicking] = useState(params.get("demo") === "1");
   const [demo, setDemo] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -100,7 +101,7 @@ export default function Login() {
       </form>
       <div className="mt-6 border-t border-line pt-6">
         {demo ? <p className="text-center text-sm text-muted">Abriendo la demostración de <span className="font-semibold text-ink">{demo}</span>…</p> : (
-          <Button type="button" variant="secondary" size="lg" className="w-full" icon={<PlayCircle className="size-5" />} onClick={() => setPicking(true)}>
+          <Button type="button" variant="secondary" size="lg" className="w-full border-orange/60 text-navy hover:border-orange hover:bg-orange/5" icon={<PlayCircle className="size-5 text-orange" />} onClick={() => setPicking(true)}>
             Probar una cuenta de demostración
           </Button>)}
       </div>
@@ -143,8 +144,8 @@ function DemoPicker({ onPick, onClose }: { onPick: (d: DemoAccount) => void; onC
                 <div className={kind === "business" ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>{list.map((d) => {
                   const Icon = DEMO_ICONS[d.key] ?? PlayCircle;
                   return (
-                    <button key={d.key} type="button" onClick={() => onPick(d)} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left transition hover:border-brand hover:bg-brand/5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><Icon className="size-5" /></span>
+                    <button key={d.key} type="button" onClick={() => onPick(d)} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left transition hover:border-orange hover:bg-orange/5">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-navy text-white"><Icon className="size-5" /></span>
                       <span className="min-w-0"><span className="block font-semibold">{d.label}</span><span className="block text-xs text-muted">{d.description}</span></span>
                     </button>);
                 })}</div>

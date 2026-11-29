@@ -51,15 +51,15 @@ export default function AdminShell() {
 
   return (
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[256px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh bg-ink lg:block">{nav}</aside>
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
+      <aside className="sticky top-0 hidden h-dvh bg-navy lg:block">{nav}</aside>
+      <div className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 lg:hidden">
         <Logo light suffix="Admin" />
         <button onClick={() => setDrawer(true)} className="rounded-lg p-2 text-paper hover:bg-white/10" aria-label="Abrir menú"><Menu className="size-5" /></button>
       </div>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink/50" onClick={() => setDrawer(false)} />
-          <aside className="animate-rise absolute inset-y-0 left-0 w-[84%] max-w-72 bg-ink">
+          <aside className="animate-rise absolute inset-y-0 left-0 w-[84%] max-w-72 bg-navy">
             <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 rounded-lg p-2 text-paper hover:bg-white/10" aria-label="Cerrar menú"><X className="size-5" /></button>
             {nav}
           </aside>

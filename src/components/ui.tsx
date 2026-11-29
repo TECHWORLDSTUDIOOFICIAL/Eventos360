@@ -7,7 +7,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 // ------------------------------------------------------------------ Button
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-paper hover:bg-ink-soft shadow-sm",
+  primary: "bg-navy text-white hover:bg-navy-2 shadow-sm",
   accent: "bg-[var(--accent)] text-white hover:brightness-110 shadow-sm",
   secondary: "bg-card text-ink border border-line-strong hover:border-ink/40 hover:bg-paper",
   ghost: "text-ink-soft hover:bg-ink/5",

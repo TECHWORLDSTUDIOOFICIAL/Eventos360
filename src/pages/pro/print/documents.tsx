@@ -27,7 +27,7 @@ export interface ContractDocData {
 }
 
 const dateOnly = (iso: string | null) => (iso ? formatDate(`${iso}T12:00:00Z`, { timeZone: "UTC" }) : "—");
-const brand = (b: DocBusiness) => b.brand_color || "#1d1530";
+const brand = (b: DocBusiness) => b.brand_color || "#012050";
 
 // ------------------------------------------------------------------ Encabezados
 function BusinessLines({ b, align = "left", light }: { b: DocBusiness; align?: "left" | "center" | "right"; light?: boolean }) {

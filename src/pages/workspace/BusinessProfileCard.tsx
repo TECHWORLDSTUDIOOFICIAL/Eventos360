@@ -27,7 +27,7 @@ export default function BusinessProfileCard() {
     if (data && !loaded.current) loaded.current = true;
     else return;
     setF({ legal_name: data.legal_name ?? "", tax_id: data.tax_id ?? "", contact_phone: data.contact_phone ?? "", contact_email: data.contact_email ?? "",
-      address: data.address ?? "", brand_color: data.brand_color ?? "#4a2c7a", signer_name: data.signer_name ?? "", signer_title: data.signer_title ?? "" });
+      address: data.address ?? "", brand_color: data.brand_color ?? "#012050", signer_name: data.signer_name ?? "", signer_title: data.signer_title ?? "" });
   }, [data]);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const preview = logo ? URL.createObjectURL(logo) : publicMediaUrl(data?.logo_path);
@@ -84,7 +84,7 @@ export default function BusinessProfileCard() {
               {(id, d) => (
                 <div className="flex items-center gap-2">
                   <input id={id} aria-describedby={d} type="color" value={f.brand_color} onChange={(e) => set("brand_color", e.target.value)} className="h-11 w-14 cursor-pointer rounded-xl border border-line bg-card" />
-                  <div className="flex flex-wrap gap-1.5">{["#4a2c7a", "#1d1530", "#b9802a", "#c2416b", "#0f7468", "#3d4fc4", "#2f6f3e", "#9a3b2f"].map((c) => (
+                  <div className="flex flex-wrap gap-1.5">{["#012050", "#fe6601", "#0077b6", "#4a2c7a", "#1d1530", "#b9802a", "#c2416b", "#0f7468", "#3d4fc4", "#2f6f3e", "#9a3b2f"].map((c) => (
                     <button key={c} type="button" onClick={() => set("brand_color", c)} className="size-7 rounded-full ring-offset-2 data-[on=true]:ring-2 data-[on=true]:ring-ink" data-on={f.brand_color === c} style={{ background: c }} aria-label={`Color ${c}`} />))}</div>
                 </div>
               )}

@@ -90,7 +90,7 @@ function Signatures({ left, right, accent, compact }: { left: { role: string; na
 }
 
 function OrderDoc({ r, items, b, number, locale, tz }: DocProps) {
-  const accent = b.brand_color || "#1d1530";
+  const accent = b.brand_color || "#012050";
   const m = (n: number) => formatMoney(Number(n), r.currency_code, locale);
   const disc = Math.min(Number(r.discount_amount), Number(r.subtotal));
   const advance = Math.round(Number(r.total) * Number(r.advance_pct)) / 100;
@@ -138,7 +138,7 @@ function OrderDoc({ r, items, b, number, locale, tz }: DocProps) {
 }
 
 function DeliveryDoc({ r, items, b, number, locale, tz }: DocProps) {
-  const accent = b.brand_color || "#1d1530";
+  const accent = b.brand_color || "#012050";
   const goods = items.filter((i) => i.resource_id);
   const services = items.filter((i) => !i.resource_id);
   const units = goods.reduce((s, i) => s + i.quantity, 0);

@@ -10,15 +10,15 @@ export interface MapItem {
 }
 
 export const MAP_ITEM_KINDS: Record<string, { label: string; fill: string; stroke: string }> = {
-  stage: { label: "Tarima / Escenario", fill: "#efe9f7", stroke: "#4a2c7a" },
-  dance: { label: "Pista de baile", fill: "#fdf0dc", stroke: "#b9802a" },
+  stage: { label: "Tarima / Escenario", fill: "#e7edf7", stroke: "#012050" },
+  dance: { label: "Pista de baile", fill: "#fff0e5", stroke: "#c24a00" },
   head: { label: "Mesa principal", fill: "#fbe9ef", stroke: "#c2416b" },
   entrance: { label: "Entrada", fill: "#e3f4ea", stroke: "#177a4b" },
   buffet: { label: "Buffet", fill: "#e1f3f0", stroke: "#0f7468" },
   bar: { label: "Bar", fill: "#e9ecfb", stroke: "#3d4fc4" },
-  dj: { label: "DJ / Música", fill: "#efe9f7", stroke: "#4a2c7a" },
+  dj: { label: "DJ / Música", fill: "#e7edf7", stroke: "#012050" },
   cake: { label: "Pastel", fill: "#fbe9ef", stroke: "#c2416b" },
-  photo: { label: "Área de fotos", fill: "#fdf0dc", stroke: "#b9802a" },
+  photo: { label: "Área de fotos", fill: "#fff0e5", stroke: "#c24a00" },
   other: { label: "Otro", fill: "#f1eee9", stroke: "#6f6680" },
 };
 
@@ -51,7 +51,7 @@ interface Props {
   accent?: string;
 }
 
-export function SeatingMap({ tables, items, editable, selected, onSelect, onMoveTable, onMoveItem, accent = "#4a2c7a" }: Props) {
+export function SeatingMap({ tables, items, editable, selected, onSelect, onMoveTable, onMoveItem, accent = "#012050" }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; type: "table" | "item"; dx: number; dy: number; x: number; y: number } | null>(null);
 
@@ -103,7 +103,7 @@ export function SeatingMap({ tables, items, editable, selected, onSelect, onMove
         const cx = (p.x / 100) * MAP_W, cy = (p.y / 100) * MAP_H;
         return (
           <g key={it.id} onPointerDown={(e) => start(e, it.id, "item", Number(it.pos_x), Number(it.pos_y))} style={{ cursor: editable ? "grab" : "default" }}>
-            <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx="10" fill={k.fill} stroke={selected === it.id ? "#1d1530" : k.stroke}
+            <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx="10" fill={k.fill} stroke={selected === it.id ? "#0b1a33" : k.stroke}
               strokeWidth={selected === it.id ? 4 : 2} strokeDasharray={it.kind === "dance" ? "10 6" : undefined} />
             <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(22, Math.max(13, h / 3))} fontWeight="600" fill={k.stroke} style={{ pointerEvents: "none" }}>
               {it.label || k.label}
@@ -119,7 +119,7 @@ export function SeatingMap({ tables, items, editable, selected, onSelect, onMove
         const full = used >= t.capacity;
         const isSel = selected === t.id;
         const fill = full ? "#e3f4ea" : used > 0 ? "#ffffff" : "#faf8f4";
-        const stroke = isSel ? "#1d1530" : full ? "#177a4b" : accent;
+        const stroke = isSel ? "#0b1a33" : full ? "#177a4b" : accent;
         // Asientos alrededor
         const seats = Array.from({ length: t.capacity }, (_, i) => {
           const a = (i / t.capacity) * Math.PI * 2 - Math.PI / 2;
@@ -137,7 +137,7 @@ export function SeatingMap({ tables, items, editable, selected, onSelect, onMove
             {t.shape === "round"
               ? <circle cx={cx} cy={cy} r={r} fill={fill} stroke={stroke} strokeWidth={isSel ? 4 : 2.5} />
               : <rect x={cx - r * 0.95} y={cy - r * 0.55} width={r * 1.9} height={r * 1.1} rx="8" fill={fill} stroke={stroke} strokeWidth={isSel ? 4 : 2.5} />}
-            <text x={cx} y={cy - 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#1d1530" style={{ pointerEvents: "none" }}>{t.name.length > 12 ? `${t.name.slice(0, 11)}…` : t.name}</text>
+            <text x={cx} y={cy - 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#0b1a33" style={{ pointerEvents: "none" }}>{t.name.length > 12 ? `${t.name.slice(0, 11)}…` : t.name}</text>
             <text x={cx} y={cy + 15} textAnchor="middle" fontSize="14" fill="#6f6680" style={{ pointerEvents: "none" }}>{used}/{t.capacity}</text>
           </g>
         );

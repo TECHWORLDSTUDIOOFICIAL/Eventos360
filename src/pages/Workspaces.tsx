@@ -37,7 +37,7 @@ export default function Workspaces() {
             <Link to="/admin" className="group">
               <Card className="h-full p-5 transition group-hover:border-ink/30" >
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-xl bg-ink text-champagne"><ShieldCheck className="size-5" /></span>
+                  <span className="grid size-10 place-items-center rounded-xl bg-navy text-orange"><ShieldCheck className="size-5" /></span>
                   <div>
                     <div className="font-semibold">Panel de administración</div>
                     <div className="text-sm text-muted">Códigos, cuentas, pagos y planes</div>

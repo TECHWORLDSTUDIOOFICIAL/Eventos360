@@ -95,7 +95,7 @@ export default function PublicVenues() {
           </div>
         )}
       </main>
-      <footer className="flex items-center justify-center gap-2 pb-8 text-xs text-muted">Página creada con <Logo className="scale-75" /></footer>
+      <footer className="flex items-center justify-center gap-2 pb-8 text-xs text-muted">Página creada con <Logo height={18} /></footer>
     </div>
   );
 }
