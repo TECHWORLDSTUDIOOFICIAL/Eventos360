@@ -32,6 +32,10 @@ export function AuthLayout({ title, subtitle, children, footer }: { title: strin
           <div className="mt-8">{children}</div>
           {footer && <div className="mt-8 text-sm text-muted">{footer}</div>}
         </div>
+        <p className="flex justify-center gap-4 text-xs text-muted">
+          <Link to="/terminos" className="hover:text-ink hover:underline">Términos de uso</Link>
+          <Link to="/privacidad" className="hover:text-ink hover:underline">Privacidad</Link>
+        </p>
       </main>
     </div>
   );

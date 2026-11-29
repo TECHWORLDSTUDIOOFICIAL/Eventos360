@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowLeft, Check, KeyRound, MessageCircle } from "lucide-react";
 import { callFunction } from "@/lib/supabase";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { useAuth } from "@/lib/auth";
 import { formatAccessCode, normalizeUsername, passwordError, usernameError } from "@/lib/accounts";
 import { MODALITIES } from "@/lib/modalities";
@@ -31,6 +32,7 @@ export default function Register() {
   const [code, setCode] = useState("");
   const [info, setInfo] = useState<CheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [fullName, setFullName] = useState("");
@@ -72,6 +74,7 @@ export default function Register() {
     password2: password2 !== password ? "Las contraseñas no coinciden." : null,
     workspaceName: !isAdmin && kind !== "personal" && workspaceName.trim().length < 2 ? "Ingresa el nombre." : null,
     specs: kind === "business" && specs.length === 0 ? "Selecciona al menos la especialidad principal." : null,
+    terms: !accepted ? "Debes aceptar los Términos de uso y la Política de privacidad." : null,
   };
   const valid = Object.values(errors).every((v) => !v);
 
@@ -100,6 +103,8 @@ export default function Register() {
         phone,
         workspaceName,
         specialties: specs,
+        acceptTerms: accepted,
+        termsVersion: LEGAL_VERSION,
       });
       await signIn(username, password);
       navigate(isAdmin ? "/admin" : "/espacios", { replace: true });
@@ -235,6 +240,14 @@ export default function Register() {
         <Alert tone="info">
           Guarda bien tu usuario y contraseña. Por seguridad no usamos correo electrónico: si olvidas tu contraseña, soporte puede restablecerla.
         </Alert>
+        <div>
+          <label className="flex items-start gap-3 rounded-xl border border-line bg-card p-3 text-sm">
+            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#012050]" aria-describedby="terms-error" />
+            <span>He leído y acepto los <Link to="/terminos" target="_blank" className="font-semibold text-navy underline">Términos de uso</Link> y la{" "}
+              <Link to="/privacidad" target="_blank" className="font-semibold text-navy underline">Política de privacidad</Link> de Eventos360.</span>
+          </label>
+          {touched && errors.terms && <p id="terms-error" className="mt-1.5 text-sm text-danger">{errors.terms}</p>}
+        </div>
         {error && <Alert tone="danger">{error}</Alert>}
         <Button type="submit" size="lg" className="w-full" loading={busy}>
           Crear cuenta

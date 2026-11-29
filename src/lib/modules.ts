@@ -98,6 +98,7 @@ const ALL = ["personal", "professional", "business"];
 export const FEATURE_AVAILABLE: Record<string, string[]> = {
   "events.max": ALL, "guests.max": ALL, "invitations.digital": ALL, "exports.excel": ALL, "exports.pdf": ALL,
   "customers.max": ["professional", "business"], "storage.mb": ["business"], "reports.advanced": ["professional", "business"], "members.max": ["business"], "resources.max": ["business"], "specialties.max": ["business"],
+  "catalog_items.max": ["professional", "business"], "venues.max": ["business"],
 };
 export const featureReady = (key: string, kind?: string) => !!FEATURE_AVAILABLE[key] && (!kind || FEATURE_AVAILABLE[key]!.includes(kind));
 

@@ -195,7 +195,10 @@ export default function Landing() {
       <footer className="border-t border-line bg-card">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:px-6">
           <Logo full height={44} />
-          <span>© {new Date().getFullYear()} Eventos360 · Gestión integral de eventos</span>
+          <div className="flex flex-col items-center gap-1 sm:items-end">
+            <span>© {new Date().getFullYear()} Eventos360 · Gestión integral de eventos</span>
+            <span className="flex gap-4"><Link to="/terminos" className="hover:text-ink hover:underline">Términos de uso</Link><Link to="/privacidad" className="hover:text-ink hover:underline">Privacidad</Link></span>
+          </div>
         </div>
       </footer>
     </div>

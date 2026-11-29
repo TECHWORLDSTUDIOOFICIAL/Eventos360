@@ -7,6 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
 const EMAIL_DOMAIN = "cuentas.eventos360.invalid"; // dominio reservado (RFC 2606): jamás recibe correo
 const USERNAME_RE = /^[a-z0-9][a-z0-9._]{2,29}$/;
+const LEGAL_VERSION_RE = /^\d{4}-\d{2}-\d{2}$/;   // versión de Términos y Privacidad aceptada
 
 const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -93,6 +94,10 @@ Deno.serve(async (req) => {
     return json(req, 400, { error: "La contraseña debe incluir letras y números." });
   }
   if (fullName.length < 2) return json(req, 400, { error: "Ingresa tu nombre completo." });
+  const termsVersion = str(body.termsVersion, 10);
+  if (body.acceptTerms !== true || !LEGAL_VERSION_RE.test(termsVersion)) {
+    return json(req, 400, { error: "Debes aceptar los Términos de uso y la Política de privacidad." });
+  }
   if (!isAdminCode && workspaceName.length < 2) return json(req, 400, { error: "Ingresa el nombre de tu negocio o espacio." });
 
   const { data: taken } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
@@ -132,6 +137,11 @@ Deno.serve(async (req) => {
       error: signupErr.code === "23505" ? "Ese nombre de usuario ya está en uso." : userFacing ? signupErr.message : "No se pudo completar el registro.",
     });
   }
+
+  // Constancia de aceptación de Términos y Privacidad
+  const { error: termsErr } = await admin.from("profiles")
+    .update({ terms_version: termsVersion, terms_accepted_at: new Date().toISOString() }).eq("id", created.user.id);
+  if (termsErr) console.error("terms", termsErr);
 
   return json(req, 200, { ok: true, email: `${username}@${EMAIL_DOMAIN}`, ...result });
 });

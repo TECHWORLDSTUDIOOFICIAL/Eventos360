@@ -15,6 +15,7 @@ const PublicGallery = lazy(() => import("./pages/PublicGallery"));
 const PublicMinisession = lazy(() => import("./pages/PublicMinisession"));
 const PublicPortfolio = lazy(() => import("./pages/PublicPortfolio"));
 const PublicDesign = lazy(() => import("./pages/PublicDesign"));
+const Legal = lazy(() => import("./pages/Legal"));
 const PublicVenues = lazy(() => import("./pages/PublicVenues"));
 import WorkspaceShell from "./layouts/WorkspaceShell";
 import WorkspaceHome from "./pages/workspace/WorkspaceHome";
@@ -94,6 +95,8 @@ export default function App() {
       <Route path="/g/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicGallery /></Suspense>} />
       <Route path="/s/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicMinisession /></Suspense>} />
       <Route path="/f/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicPortfolio /></Suspense>} />
+      <Route path="/terminos" element={<Suspense fallback={<FullPageSpinner />}><Legal doc="terminos" /></Suspense>} />
+      <Route path="/privacidad" element={<Suspense fallback={<FullPageSpinner />}><Legal doc="privacidad" /></Suspense>} />
       <Route path="/d/:token" element={<Suspense fallback={<FullPageSpinner />}><PublicDesign /></Suspense>} />
 
       <Route element={<RequireAuth />}>
