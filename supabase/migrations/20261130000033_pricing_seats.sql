@@ -119,3 +119,7 @@ begin
   end if;
   return null;
 end $$;
+
+-- La cantidad de usuarios ya se muestra aparte en cada plan
+update public.plans set description = 'Para organizadores independientes' where key = 'pro_mensual';
+update public.plans set description = 'Ahorra con el pago anual' where key = 'pro_anual';
