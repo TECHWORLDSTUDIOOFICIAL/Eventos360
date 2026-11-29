@@ -17,6 +17,7 @@ export default function ChangePassword() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (profile?.is_demo) return setError("En la cuenta de demostración no se puede cambiar la contraseña.");
     const pErr = passwordError(password) ?? (password !== password2 ? "Las contraseñas no coinciden." : null);
     if (pErr) return setError(pErr);
     setError(null);

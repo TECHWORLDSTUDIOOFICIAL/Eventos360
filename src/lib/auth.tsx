@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "./supabase";
+import { callFunction, supabase } from "./supabase";
 import { usernameToEmail } from "./accounts";
 import type { PlatformRole, Profile } from "./types";
 
@@ -11,6 +11,7 @@ interface AuthState {
   profile: Profile | null;
   platformRole: PlatformRole | null;
   signIn: (username: string, password: string) => Promise<void>;
+  signInDemo: (key: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const [{ data: p }, { data: pa }] = await Promise.all([
-      supabase.from("profiles").select("id, username, full_name, phone, must_change_password, is_disabled").eq("id", s.user.id).maybeSingle(),
+      supabase.from("profiles").select("id, username, full_name, phone, must_change_password, is_disabled, is_demo").eq("id", s.user.id).maybeSingle(),
       supabase.from("platform_admins").select("role").eq("user_id", s.user.id).maybeSingle(),
     ]);
     setProfile((p as Profile | null) ?? null);
@@ -71,6 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(data.session);
   }, [loadProfile]);
 
+  /** Entra a una cuenta de demostración: el servidor abre la sesión (la contraseña nunca llega al navegador). */
+  const signInDemo = useCallback(async (key: string) => {
+    const t = await callFunction<{ access_token: string; refresh_token: string }>("demo", { action: "login", key });
+    const { data, error } = await supabase.auth.setSession({ access_token: t.access_token, refresh_token: t.refresh_token });
+    if (error || !data.session) throw new Error("No se pudo abrir la demostración. Intenta de nuevo.");
+    setSession(data.session);
+    await loadProfile(data.session);
+  }, [loadProfile]);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     qc.clear();
@@ -82,8 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(() => loadProfile(session), [loadProfile, session]);
 
   const value = useMemo(
-    () => ({ loading, session, profile, platformRole, signIn, signOut, refreshProfile }),
-    [loading, session, profile, platformRole, signIn, signOut, refreshProfile],
+    () => ({ loading, session, profile, platformRole, signIn, signInDemo, signOut, refreshProfile }),
+    [loading, session, profile, platformRole, signIn, signInDemo, signOut, refreshProfile],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

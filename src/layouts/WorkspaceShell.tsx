@@ -141,7 +141,16 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
       )}
 
       <div className="min-w-0">
-        {(status === "past_due" || suspended || (left !== null && left <= 7 && left >= 0)) && (
+        {profile?.is_demo && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-brand px-4 py-2 text-sm text-white sm:px-8 print:hidden">
+            <span className="min-w-0 flex-1"><b>Cuenta de demostración.</b> Prueba todo con libertad: cada noche vuelve a sus datos originales.</span>
+            {whatsappLink(settings, `Hola, probé la demostración de ${meta.product} (${ws.name}) y quiero mi propia cuenta.`) &&
+              <a href={whatsappLink(settings, `Hola, probé la demostración de ${meta.product} (${ws.name}) y quiero mi propia cuenta.`)!} target="_blank" rel="noreferrer"
+                className="rounded-lg bg-white px-3 py-1 font-semibold text-brand hover:bg-white/90">Quiero mi cuenta</a>}
+            <button type="button" onClick={() => void signOut()} className="text-white/80 underline hover:text-white">Salir</button>
+          </div>
+        )}
+        {!profile?.is_demo && (status === "past_due" || suspended || (left !== null && left <= 7 && left >= 0)) && (
           <div className="px-4 pt-4 sm:px-8 print:hidden">
             <Alert
               tone={suspended ? "danger" : "warn"}

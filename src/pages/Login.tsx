@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { Eye, EyeOff } from "lucide-react";
+import { Building2, Camera, ChefHat, Eye, EyeOff, Heart, Hammer, PlayCircle, Shirt, Sofa, Users, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { AuthLayout } from "@/components/AuthLayout";
 import { Alert, Button, Field, Input } from "@/components/ui";
 
 export default function Login() {
-  const { session, profile, signIn, signOut, loading } = useAuth();
+  const { session, profile, signIn, signInDemo, signOut, loading } = useAuth();
+  const [picking, setPicking] = useState(false);
+  const [demo, setDemo] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state ?? {}) as { from?: string; noProfile?: boolean };
@@ -27,6 +31,24 @@ export default function Login() {
       navigate(state.from ?? "/espacios", { replace: true });
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Demostración: se ve cómo se llenan usuario y contraseña y entra. La sesión la abre el servidor.
+  async function startDemo(d: DemoAccount) {
+    setPicking(false); setError(null); setDemo(d.label); setUsername(""); setPassword(""); setShow(false);
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const login = signInDemo(d.key);
+    for (let i = 1; i <= d.username.length; i++) { setUsername(d.username.slice(0, i)); await wait(55); }
+    for (let i = 1; i <= 12; i++) { setPassword("x".repeat(i)); await wait(45); }
+    setBusy(true);
+    try {
+      await login;
+      navigate("/espacios", { replace: true });
+    } catch (err) {
+      setError((err as Error).message); setDemo(null); setUsername(""); setPassword("");
     } finally {
       setBusy(false);
     }
@@ -72,10 +94,64 @@ export default function Login() {
           )}
         </Field>
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password}>
-          Entrar
+        <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password || !!demo}>
+          {demo ? "Entrando…" : "Entrar"}
         </Button>
       </form>
+      <div className="mt-6 border-t border-line pt-6">
+        {demo ? <p className="text-center text-sm text-muted">Abriendo la demostración de <span className="font-semibold text-ink">{demo}</span>…</p> : (
+          <Button type="button" variant="secondary" size="lg" className="w-full" icon={<PlayCircle className="size-5" />} onClick={() => setPicking(true)}>
+            Probar una cuenta de demostración
+          </Button>)}
+      </div>
+      {picking && <DemoPicker onPick={(d) => void startDemo(d)} onClose={() => setPicking(false)} />}
     </AuthLayout>
+  );
+}
+
+interface DemoAccount { key: string; label: string; description: string; kind: "personal" | "professional" | "business"; username: string }
+const DEMO_ICONS: Record<string, typeof Heart> = { personal: Heart, profesional: Users, salon: Building2, catering: ChefHat, decoracion: Hammer, alquiler: Sofa, foto: Camera, vestuario: Shirt };
+const DEMO_GROUPS: [DemoAccount["kind"], string, string][] = [
+  ["personal", "Personal", "Para quien organiza su propio evento."],
+  ["professional", "Profesional", "Para planificadores y organizadores independientes."],
+  ["business", "Business", "Para empresas de eventos: elige el tipo de negocio."],
+];
+
+/** Selector de la cuenta de demostración por plan y tipo de negocio. */
+function DemoPicker({ onPick, onClose }: { onPick: (d: DemoAccount) => void; onClose: () => void }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["demo-accounts"],
+    queryFn: async () => { const { data: d, error: e } = await supabase.rpc("public_demo_accounts"); if (e) throw new Error(e.message); return d as DemoAccount[]; },
+  });
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" role="dialog" aria-label="Elige qué quieres probar" onClick={onClose}>
+      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-2xl font-semibold">¿Qué quieres probar?</h2>
+            <p className="mt-1 text-sm text-muted">Entras a una cuenta con datos de ejemplo. Puedes tocar todo: cada noche vuelve a su estado original.</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:text-ink" aria-label="Cerrar"><X className="size-5" /></button>
+        </div>
+        {isLoading ? <p className="py-8 text-center text-sm text-muted">Cargando…</p> : error ? <Alert tone="danger">No se pudieron cargar las demostraciones.</Alert> : (
+          <div className="space-y-5">{DEMO_GROUPS.map(([kind, title, hint]) => {
+            const list = (data ?? []).filter((d) => d.kind === kind);
+            if (!list.length) return null;
+            return (
+              <section key={kind}>
+                <div className="mb-2"><span className="text-sm font-semibold">Plan {title}</span> <span className="text-xs text-muted">· {hint}</span></div>
+                <div className={kind === "business" ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>{list.map((d) => {
+                  const Icon = DEMO_ICONS[d.key] ?? PlayCircle;
+                  return (
+                    <button key={d.key} type="button" onClick={() => onPick(d)} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left transition hover:border-brand hover:bg-brand/5">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand"><Icon className="size-5" /></span>
+                      <span className="min-w-0"><span className="block font-semibold">{d.label}</span><span className="block text-xs text-muted">{d.description}</span></span>
+                    </button>);
+                })}</div>
+              </section>);
+          })}</div>
+        )}
+      </div>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ export interface Profile {
   phone: string | null;
   must_change_password: boolean;
   is_disabled: boolean;
+  is_demo?: boolean;
 }
 
 export interface MyWorkspace {
