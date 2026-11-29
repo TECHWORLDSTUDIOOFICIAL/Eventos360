@@ -89,7 +89,7 @@ export default function BusinessReport() {
           <div className={cx("print:mt-6", tab !== "cobros" && "hidden print:block")}><Receivables r={r} money={money} dateText={dateText} /></div>
           <div className={cx("print:mt-6", tab !== "gastos" && "hidden print:block")}><Spending r={r} money={money} /></div>
           {hasOps && <div className={cx("print:mt-6", tab !== "operacion" && "hidden print:block")}><Operations r={r} money={money} /></div>}
-          <p className="mt-6 text-xs text-muted">Ventas sin IVA: cotizaciones aceptadas, reservaciones de alquiler y reservas de salón confirmadas, por la fecha de aceptación o del evento. Los costos usan lo estimado en la venta o lo real (gastos del evento y personal), el que sea mayor. Son las mismas reglas de Finanzas.</p>
+          <p className="mt-6 text-xs text-muted">Ventas sin IVA: cotizaciones aceptadas, reservaciones de alquiler, reservas de salón confirmadas y ventas de prendas (menos devoluciones), por la fecha de aceptación, del evento o de la venta. Los costos usan lo estimado en la venta o lo real (gastos del evento y personal), el que sea mayor. Son las mismas reglas de Finanzas.</p>
         </>
       )}
     </div>
