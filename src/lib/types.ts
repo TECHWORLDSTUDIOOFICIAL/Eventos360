@@ -39,6 +39,7 @@ export interface Plan {
   name: string;
   description: string | null;
   price: number;
+  extra_member_price?: number | null;
   currency_code: string;
   duration_days: number;
   is_active: boolean;

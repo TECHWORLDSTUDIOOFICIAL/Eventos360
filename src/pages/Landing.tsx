@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { MODALITIES } from "@/lib/modalities";
 import { SPECIALTY_ICONS } from "@/lib/modules";
 import { formatMoney } from "@/lib/format";
-import { usePlatformSettings, usePublicPlans, useSpecialties, whatsappLink } from "@/lib/queries";
+import { useEntitlements, usePlatformSettings, usePublicPlans, useSpecialties, whatsappLink } from "@/lib/queries";
 import type { WorkspaceKind } from "@/lib/types";
 import { Logo } from "@/components/Logo";
 import BrandIntro, { shouldShowIntro } from "@/components/BrandIntro";
@@ -32,6 +32,8 @@ function BrandArc({ className }: { className?: string }) {
 export default function Landing() {
   const { session } = useAuth();
   const { data: plans } = usePublicPlans();
+  const { data: ents } = useEntitlements();
+  const users = (planId: string) => ents?.find((e) => e.plan_id === planId && e.feature_key === "members.max")?.limit_value;
   const { data: specialties } = useSpecialties();
   const { data: settings } = usePlatformSettings();
   const [intro, setIntro] = useState(shouldShowIntro);
@@ -153,6 +155,16 @@ export default function Landing() {
       <section id="planes" className="mx-auto max-w-6xl scroll-mt-6 px-4 py-16 sm:px-6 sm:py-20">
         <h2 className="font-display text-[1.75rem] font-bold sm:text-4xl">Planes</h2>
         <p className="mt-2 text-muted">Cada modalidad tiene sus propios planes.</p>
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div data-mode="professional" className="rounded-2xl border border-line bg-card p-5">
+            <div className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Profesional · para organizadores de eventos</div>
+            <p className="mt-2 text-sm text-ink-soft">Ofreces servicios de planificación, coordinación u organización de eventos a tus clientes: wedding planners, organizadores de bodas y quinceaños, coordinadores de eventos sociales y corporativos. Gestionas clientes, cotizaciones, contratos, calendario, personal y la coordinación de cada evento.</p>
+          </div>
+          <div data-mode="business" className="rounded-2xl border border-line bg-card p-5">
+            <div className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Business · para empresas especializadas</div>
+            <p className="mt-2 text-sm text-ink-soft">Tu empresa ofrece un servicio específico: alquila sillas y mesas, renta un salón, da catering, decora, fotografía, alquila vestidos o pone sonido e iluminación. Recibes herramientas para controlar la operación real de tu rubro. No es para organizadores independientes: para eso está Profesional.</p>
+          </div>
+        </div>
         <div className="mt-8 space-y-10 sm:mt-10">
           {(Object.keys(MODALITIES) as WorkspaceKind[]).map((k) => {
             const list = (plans ?? []).filter((p) => p.kind === k);
@@ -169,6 +181,8 @@ export default function Landing() {
                         <span className="text-sm text-muted">/ {p.duration_days >= 360 ? "año" : p.duration_days === 30 ? "mes" : `${p.duration_days} días`}</span>
                       </div>
                       {p.description && <p className="mt-2 text-sm text-muted">{p.description}</p>}
+                      {users(p.id) != null && <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-ink"><UserPlus className="size-4 text-orange-ink" />{users(p.id)} {users(p.id) === 1 ? "usuario" : "usuarios incluidos"}</p>}
+                      {p.extra_member_price != null && <p className="mt-1 text-xs text-muted">Usuario adicional: {formatMoney(Number(p.extra_member_price), p.currency_code)} / {p.duration_days >= 360 ? "año" : "mes"} cada uno.</p>}
                     </div>
                   ))}
                 </div>

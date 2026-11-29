@@ -93,6 +93,12 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
     queryKey: ["admin-plans-kind", account.kind],
     queryFn: async () => unwrap<Plan[]>(await supabase.from("plans").select("*").eq("kind", account.kind).order("sort")),
   });
+  const seats = useQuery({
+    queryKey: ["admin-seats", account.id],
+    queryFn: async () => unwrap<{ included: number | null; extra: number; total: number | null; used: number; extra_price: number | null; currency: string; period_days: number; total_price: number } | null>(
+      await supabase.rpc("workspace_seats", { p_ws: account.id })),
+  });
+  const [extra, setExtra] = useState<string | null>(null);
   const history = useQuery({
     queryKey: ["admin-history", account.id],
     queryFn: async () => unwrap<{ id: number; action: string; status: string | null; days_added: number | null; period_end: string | null; notes: string | null; created_at: string }[]>(
@@ -163,6 +169,18 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
             </div>
           </Card>
         </div>
+        {seats.data && seats.data.extra_price != null && (
+          <Card>
+            <CardHeader title="Usuarios adicionales" description={`${seats.data.included} incluidos en el plan · ${seats.data.used} en uso · ${formatMoney(Number(seats.data.extra_price), seats.data.currency)} por usuario adicional cada ${seats.data.period_days >= 360 ? "año" : "mes"}.`} />
+            <div className="grid gap-3 px-5 py-4 sm:grid-cols-[140px_1fr_auto] sm:items-end">
+              <Field label="Adicionales">{(id) => <Input id={id} type="number" min={0} max={200} value={extra ?? String(seats.data!.extra)} onChange={(e) => setExtra(e.target.value)} />}</Field>
+              <p className="text-sm text-muted">Total del plan: <b className="text-ink">{formatMoney(Number(seats.data.total_price) + (Number(extra ?? seats.data.extra) - seats.data.extra) * Number(seats.data.extra_price), seats.data.currency)}</b> por {seats.data.period_days >= 360 ? "año" : "mes"} · permite {Number(seats.data.included) + Number(extra ?? seats.data.extra)} usuarios.</p>
+              <Button variant="secondary" loading={busy === "extra"} disabled={extra === null || Number(extra) === seats.data.extra}
+                onClick={() => void run("extra", () => supabase.rpc("admin_set_extra_members", { p_workspace_id: account.id, p_extra: Number(extra), p_notes: notes || null }),
+                  "Usuarios adicionales actualizados.").then(() => { setExtra(null); void seats.refetch(); })}>Guardar</Button>
+            </div>
+          </Card>
+        )}
         <Field label="Nota para el historial" optional>{(id) => <Input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Motivo del cambio" />}</Field>
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger-soft/50 px-4 py-3">

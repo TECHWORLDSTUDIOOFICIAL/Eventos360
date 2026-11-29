@@ -30,6 +30,7 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     packages: lazy(() => import("@/pages/catalog/PackagesPage")),
     workforce: lazy(() => import("@/pages/staff/WorkforcePage")),
     shifts: lazy(() => import("@/pages/staff/ShiftsPage")),
+    team: lazy(() => import("@/pages/business/TeamPage")),
     reports: lazy(() => import("@/pages/reports/ReportsPage")),
   },
   business: {

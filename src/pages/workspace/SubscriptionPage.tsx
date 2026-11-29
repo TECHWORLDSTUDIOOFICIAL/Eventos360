@@ -21,6 +21,13 @@ export default function SubscriptionPage() {
   const { data: features } = useFeatures();
   const { data: ent } = useWorkspaceEntitlements(ws.id);
   const { data: settings } = usePlatformSettings();
+  type Seats = { included: number | null; extra: number; total: number | null; used: number; extra_price: number | null; base_price: number; currency: string; period_days: number; total_price: number };
+  const { data: seats } = useQuery({
+    queryKey: ["workspace-seats", ws.id],
+    queryFn: async () => unwrap<Seats | null>(await supabase.rpc("workspace_seats", { p_ws: ws.id })),
+  });
+  const per = (d: number) => (d >= 360 ? "año" : "mes");
+  const seatsWa = whatsappLink(settings, `Hola, quiero contratar usuarios adicionales para ${ws.name}.`);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
@@ -75,6 +82,17 @@ export default function SubscriptionPage() {
           <div className="px-5 py-4 text-sm">
             Vigente hasta el <strong>{formatDate(ws.period_end, { withTime: true })}</strong>
           </div>
+          {seats && seats.included != null && (
+            <div className="space-y-1.5 border-t border-line px-5 py-4 text-sm">
+              <div className="flex justify-between gap-3"><span className="text-muted">Usuarios</span><span className="font-semibold tabular-nums">{seats.used} en uso de {seats.total}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-muted">Incluidos en el plan</span><span className="tabular-nums">{seats.included}</span></div>
+              {seats.extra_price != null && <>
+                <div className="flex justify-between gap-3"><span className="text-muted">Usuarios adicionales</span><span className="tabular-nums">{seats.extra} × {formatMoney(Number(seats.extra_price), seats.currency)} / {per(seats.period_days)}</span></div>
+                <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-semibold"><span>Total del plan</span><span className="tabular-nums">{formatMoney(Number(seats.total_price), seats.currency)} / {per(seats.period_days)}</span></div>
+                {seatsWa && <a href={seatsWa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 pt-1 text-sm font-semibold text-navy underline"><MessageCircle className="size-4" />Contratar usuarios adicionales</a>}
+              </>}
+            </div>
+          )}
           <div className="border-t border-line px-5 py-4">
             <h3 className="mb-3 text-sm font-semibold">Incluye</h3>
             {!features || !ent ? <Spinner /> : (

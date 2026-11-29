@@ -19,7 +19,7 @@ const ROLE_INFO: Partial<Record<MemberRole, string>> = {
   owner: "Dueño de la cuenta: todo, incluida la suscripción.",
   admin: "Todo: configuración, equipo, finanzas y operación.",
   manager: "Operación completa y finanzas (cobros y reportes). No gestiona el equipo.",
-  staff: "Operación: inventario, reservaciones, entregas, devoluciones y mantenimiento. No ve cobros ni finanzas.",
+  staff: "Operación del día a día (eventos, inventario, reservaciones, entregas, según tu modalidad). No ve cobros ni finanzas.",
   viewer: "Solo consulta. No puede crear ni modificar nada.",
 };
 const ASSIGNABLE: MemberRole[] = ["admin", "manager", "staff", "viewer"];
@@ -79,7 +79,7 @@ export default function TeamPage() {
         {msg.text}
         {msg.copy && <button className="ml-2 inline-flex items-center gap-1 font-semibold underline" onClick={() => void navigator.clipboard.writeText(msg.copy!)}><Copy className="size-3.5" />Copiar</button>}
       </Alert></div>}
-      {full && canManage && <div className="mb-4"><Alert tone="info">Tu plan permite {max} usuarios (incluido el propietario). Para agregar más, cambia a un plan superior.</Alert></div>}
+      {full && canManage && <div className="mb-4"><Alert tone="info">Tu plan permite {max} usuarios (incluido el propietario). {ws.kind === "professional" ? "Puedes contratar usuarios adicionales: escríbenos a soporte." : "Para agregar más, cambia a un plan superior."}</Alert></div>}
 
       <Card>
         <CardHeader title={`Usuarios${max !== null ? ` (${data?.length ?? 0} de ${max})` : ""}`} />
