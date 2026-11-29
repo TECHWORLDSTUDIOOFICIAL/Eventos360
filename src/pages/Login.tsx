@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Building2, Camera, ChefHat, Eye, EyeOff, Heart, Hammer, PlayCircle, Shirt, Sofa, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { usePlatformSettings, whatsappLink } from "@/lib/queries";
 import { useAuth } from "@/lib/auth";
 import { AuthLayout } from "@/components/AuthLayout";
 import { Alert, Button, Field, Input } from "@/components/ui";
@@ -16,6 +17,8 @@ export default function Login() {
   const location = useLocation();
   const state = (location.state ?? {}) as { from?: string; noProfile?: boolean };
   const [username, setUsername] = useState("");
+  const { data: settings } = usePlatformSettings();
+  const forgotWa = whatsappLink(settings, `Hola, olvidé mi contraseña de Eventos360.${username.trim() && !username.startsWith("demo.") ? ` Mi usuario es: ${username.trim()}` : " Mi usuario es: "}`);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +66,9 @@ export default function Login() {
         <>
           ¿Tienes un código de acceso?{" "}
           <Link to="/registro" className="font-semibold text-brand underline-offset-4 hover:underline">Crea tu cuenta</Link>
-          <p className="mt-3">¿Olvidaste tu contraseña? Contacta a soporte de Eventos360 para restablecerla.</p>
+          <p className="mt-3">¿Olvidaste tu contraseña?{" "}
+            {forgotWa ? <a href={forgotWa} target="_blank" rel="noreferrer" className="font-semibold text-brand underline-offset-4 hover:underline">Pide ayuda a soporte por WhatsApp</a>
+              : "Contacta a soporte de Eventos360 para restablecerla."}</p>
         </>
       }
     >

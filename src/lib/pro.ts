@@ -28,7 +28,7 @@ export interface Contract {
   template: ContractStyle; include_provider_signature: boolean; accepted_signature: string | null;
 }
 export interface Payment {
-  id: string; customer_id: string; event_id: string | null; quote_id: string | null; rental_id?: string | null; booking_id?: string | null; kind: "deposit" | "installment" | "final" | "other";
+  id: string; customer_id: string; event_id: string | null; quote_id: string | null; rental_id?: string | null; booking_id?: string | null; garment_sale_id?: string | null; kind: "deposit" | "installment" | "final" | "other";
   amount: number; currency_code: string; method: string; reference: string | null; paid_at: string; notes: string | null;
 }
 export interface CalendarItem {

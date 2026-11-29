@@ -5,11 +5,11 @@ import { unwrap } from "./queries";
 export type Profile = "dama" | "caballero" | "nino";
 export interface Measurement { id: string; customer_id: string; person: string; profile: Profile; measures: Record<string, number>; taken_on: string; notes: string | null; updated_at: string }
 export interface Fitting {
-  id: string; customer_id: string; rental_id: string | null; kind: "first" | "adjust" | "final"; status: "scheduled" | "done" | "canceled" | "no_show";
+  id: string; customer_id: string; rental_id: string | null; garment_sale_id: string | null; kind: "first" | "adjust" | "final"; status: "scheduled" | "done" | "canceled" | "no_show";
   starts_at: string; ends_at: string; notes: string | null; created_at: string;
 }
 export interface Adjustment {
-  id: string; customer_id: string; rental_id: string | null; fitting_id: string | null; resource_id: string | null; garment: string; description: string;
+  id: string; customer_id: string; rental_id: string | null; garment_sale_id: string | null; fitting_id: string | null; resource_id: string | null; garment: string; description: string;
   assignee: string | null; due_on: string | null; status: "pending" | "in_progress" | "done"; cost: number; currency_code: string; done_at: string | null; created_at: string;
 }
 

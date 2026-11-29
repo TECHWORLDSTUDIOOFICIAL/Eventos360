@@ -7,6 +7,7 @@ import { formatMoney, plural } from "@/lib/format";
 import { workspacePath } from "@/lib/modalities";
 import { docNumber, useCustomers, waNumber } from "@/lib/pro";
 import { useRentalItems, useRentals } from "@/lib/rental";
+import { SALE_PREFIX, useGarmentSaleItems, useGarmentSales } from "@/lib/garmentSales";
 import {
   ADJ_STATUS, ADJ_SUGGESTIONS, FITTING_KIND, FITTING_STATUS, PROFILES, useAdjustments, useFittings, useInvalidateAttire, useMeasurements,
   type Adjustment, type Fitting, type Measurement, type Profile,
@@ -33,8 +34,9 @@ function FittingList() {
   const { data: customers } = useCustomers(ws.id);
   const [params, setParams] = useSearchParams();
   const fromRental = params.get("reserva");
+  const fromSale = params.get("venta");
   const [tab, setTab] = useState<"proximas" | "ajustes" | "medidas" | "pasadas">(params.get("tab") === "ajustes" ? "ajustes" : "proximas");
-  const [creating, setCreating] = useState(!!fromRental);
+  const [creating, setCreating] = useState(!!fromRental || !!fromSale);
   const fmt = useFmt();
   const now = Date.now();
   const cname = (id: string) => customers?.find((c) => c.id === id)?.name ?? "";
@@ -45,7 +47,7 @@ function FittingList() {
   const days = [...new Set(list.map((f) => day(f.starts_at)))];
   return (
     <div className="animate-rise">
-      <PageHeader title="Pruebas y ajustes" description="Citas de prueba, medidas de cada persona y los ajustes de sastrería con su costo. Todo ligado a la reservación de la prenda."
+      <PageHeader title="Pruebas y ajustes" description="Citas de prueba, medidas de cada persona y los ajustes de sastrería con su costo. Todo ligado a la reservación o a la venta de la prenda."
         actions={!readOnly && <Button variant="accent" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>Agendar prueba</Button>} />
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
         {([["proximas", "Próximas"], ["ajustes", `Ajustes pendientes${pending.length ? ` (${pending.length})` : ""}`], ["medidas", "Medidas"], ["pasadas", "Pasadas"]] as const).map(([k, l]) => (
@@ -62,7 +64,7 @@ function FittingList() {
           <section key={d}>
             <h2 className="mb-2 text-sm font-semibold text-muted first-letter:uppercase">{new Intl.DateTimeFormat(region.locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`))}</h2>
             <Card><ul className="divide-y divide-line">{list.filter((f) => day(f.starts_at) === d).map((f) => {
-              const adj = (adjustments ?? []).filter((a) => (f.rental_id ? a.rental_id === f.rental_id : a.fitting_id === f.id) && a.status !== "done").length;
+              const adj = (adjustments ?? []).filter((a) => (f.rental_id ? a.rental_id === f.rental_id : f.garment_sale_id ? a.garment_sale_id === f.garment_sale_id : a.fitting_id === f.id) && a.status !== "done").length;
               return (
                 <li key={f.id}><Link to={workspacePath(ws.kind, ws.id, `m/fittings/${f.id}`)} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper sm:px-5">
                   <span className="w-20 text-sm tabular-nums text-muted">{fmt(f.starts_at, { hour: "numeric", minute: "2-digit" })}</span>
@@ -74,24 +76,32 @@ function FittingList() {
           </section>))}
         </div>
       )}
-      {creating && <FittingDialog fitting={null} rentalId={fromRental} onClose={() => { setCreating(false); if (fromRental) setParams({}, { replace: true }); }} />}
+      {creating && <FittingDialog fitting={null} rentalId={fromRental} saleId={fromSale} onClose={() => { setCreating(false); if (fromRental || fromSale) setParams({}, { replace: true }); }} />}
     </div>
   );
 }
 
-function FittingDialog({ fitting, rentalId, onClose }: { fitting: Fitting | null; rentalId?: string | null; onClose: () => void }) {
-  const { ws, region } = useWorkspace();
+function FittingDialog({ fitting, rentalId, saleId, onClose }: { fitting: Fitting | null; rentalId?: string | null; saleId?: string | null; onClose: () => void }) {
+  const { ws, region, modules } = useWorkspace();
+  const hasSales = modules.some((m) => m.module_key === "garment_sales");
   const navigate = useNavigate();
   const invalidate = useInvalidateAttire();
   const { data: rentals } = useRentals(ws.id, { statuses: ["draft", "reserved", "out"] });
+  const { data: sales } = useGarmentSales(ws.id, hasSales);
   const preRental = rentals?.find((r) => r.id === rentalId);
+  const preSale = sales?.find((s) => s.id === saleId);
   const mins = fitting ? Math.round((new Date(fitting.ends_at).getTime() - new Date(fitting.starts_at).getTime()) / 60000) : 30;
-  const [f, setF] = useState({ customer_id: fitting?.customer_id ?? "", rental_id: fitting?.rental_id ?? rentalId ?? "", kind: fitting?.kind ?? "first",
+  // Vínculo: "r:<id>" = reservación de alquiler, "v:<id>" = venta de prendas
+  const initLink = fitting?.rental_id ? `r:${fitting.rental_id}` : fitting?.garment_sale_id ? `v:${fitting.garment_sale_id}` : rentalId ? `r:${rentalId}` : saleId ? `v:${saleId}` : "";
+  const [f, setF] = useState({ customer_id: fitting?.customer_id ?? "", link: initLink, kind: fitting?.kind ?? "first",
     when: fitting ? toLocalInput(fitting.starts_at, region.timezone) : "", minutes: String(mins), notes: fitting?.notes ?? "" });
-  const customerId = f.customer_id || preRental?.customer_id || "";
+  const customerId = f.customer_id || preRental?.customer_id || preSale?.customer_id || "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const mine = (rentals ?? []).filter((r) => r.customer_id === customerId);
+  const mySales = (sales ?? []).filter((s) => s.customer_id === customerId && (s.status === "draft" || s.status === "reserved" || s.id === fitting?.garment_sale_id));
+  const linkRental = f.link.startsWith("r:") && mine.some((r) => `r:${r.id}` === f.link) ? f.link.slice(2) : null;
+  const linkSale = f.link.startsWith("v:") && mySales.some((s) => `v:${s.id}` === f.link) ? f.link.slice(2) : null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!customerId) return setError("Elige el cliente.");
@@ -99,7 +109,7 @@ function FittingDialog({ fitting, rentalId, onClose }: { fitting: Fitting | null
     if (!starts) return setError("Elige fecha y hora.");
     const ends = new Date(new Date(starts).getTime() + Number(f.minutes) * 60000).toISOString();
     setBusy(true); setError(null);
-    const row = { customer_id: customerId, rental_id: f.rental_id && mine.some((r) => r.id === f.rental_id) ? f.rental_id : null, kind: f.kind, starts_at: starts, ends_at: ends, notes: f.notes.trim() || null };
+    const row = { customer_id: customerId, rental_id: linkRental, garment_sale_id: linkSale, kind: f.kind, starts_at: starts, ends_at: ends, notes: f.notes.trim() || null };
     const res = fitting ? await supabase.from("fittings").update(row).eq("id", fitting.id).select("id").single() : await supabase.from("fittings").insert({ ...row, workspace_id: ws.id }).select("id").single();
     setBusy(false);
     if (res.error) return setError(res.error.message);
@@ -110,10 +120,11 @@ function FittingDialog({ fitting, rentalId, onClose }: { fitting: Fitting | null
     <Dialog open onClose={onClose} title={fitting ? "Editar prueba" : "Agendar prueba"}
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit" form="fitting-form" variant="accent" loading={busy}>Guardar</Button></>}>
       <form id="fitting-form" onSubmit={submit} className="space-y-3">
-        <Field label="Cliente">{(id) => <CustomerSelect id={id} value={customerId} onChange={(v) => setF({ ...f, customer_id: v, rental_id: "" })} />}</Field>
-        <Field label="Reservación" optional hint="Liga la prueba a la prenda apartada.">{(id, d) => <Select id={id} aria-describedby={d} value={f.rental_id} onChange={(e) => setF({ ...f, rental_id: e.target.value })} disabled={!customerId}>
-          <option value="">{mine.length ? "Sin reservación" : "Este cliente no tiene reservaciones activas"}</option>
-          {mine.map((r) => <option key={r.id} value={r.id}>{docNumber("RES", r.number)} · {r.title}</option>)}</Select>}</Field>
+        <Field label="Cliente">{(id) => <CustomerSelect id={id} value={customerId} onChange={(v) => setF({ ...f, customer_id: v, link: "" })} />}</Field>
+        <Field label={hasSales ? "Alquiler o venta" : "Reservación"} optional hint="Liga la prueba a la prenda apartada.">{(id, d) => <Select id={id} aria-describedby={d} value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} disabled={!customerId}>
+          <option value="">{mine.length || mySales.length ? "Sin vincular" : "Este cliente no tiene reservaciones ni ventas activas"}</option>
+          {mine.length > 0 && <optgroup label="Alquiler">{mine.map((r) => <option key={r.id} value={`r:${r.id}`}>{docNumber("RES", r.number)} · {r.title}</option>)}</optgroup>}
+          {mySales.length > 0 && <optgroup label="Venta">{mySales.map((s) => <option key={s.id} value={`v:${s.id}`}>{docNumber(SALE_PREFIX, s.number)} · {s.title}</option>)}</optgroup>}</Select>}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tipo">{(id) => <Select id={id} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Fitting["kind"] })}>{Object.entries(FITTING_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
           <Field label="Duración">{(id) => <Select id={id} value={f.minutes} onChange={(e) => setF({ ...f, minutes: e.target.value })}>{[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}</Select>}</Field>
@@ -133,6 +144,7 @@ function FittingDetail({ id }: { id: string }) {
   const { data: fittings, isLoading } = useFittings(ws.id);
   const { data: customers } = useCustomers(ws.id);
   const { data: rentals } = useRentals(ws.id);
+  const { data: sales } = useGarmentSales(ws.id);
   const [editing, setEditing] = useState(false);
   const fmt = useFmt();
   const f = fittings?.find((x) => x.id === id);
@@ -141,6 +153,7 @@ function FittingDetail({ id }: { id: string }) {
   const fit = f;
   const customer = customers?.find((c) => c.id === fit.customer_id);
   const rental = rentals?.find((r) => r.id === fit.rental_id);
+  const sale = sales?.find((x) => x.id === fit.garment_sale_id);
   const msg = `Hola ${customer?.name.split(" ")[0] ?? ""}, te recordamos tu ${FITTING_KIND[fit.kind].toLowerCase()} el ${fmt(fit.starts_at, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}. ¡Te esperamos!`;
   async function setStatus(status: string) { await supabase.from("fittings").update({ status }).eq("id", fit.id); await invalidate(); }
   async function remove() {
@@ -155,7 +168,8 @@ function FittingDetail({ id }: { id: string }) {
           <div className="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">{FITTING_KIND[fit.kind]}</div>
           <h1 className="font-display text-3xl font-semibold leading-tight">{customer?.name}</h1>
           <p className="mt-1 text-sm text-muted first-letter:uppercase">{fmt(fit.starts_at, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}
-            {rental && <> · <Link to={workspacePath(ws.kind, ws.id, `m/reservations/${rental.id}`)} className="underline">{docNumber("RES", rental.number)} {rental.title}</Link></>}</p>
+            {rental && <> · <Link to={workspacePath(ws.kind, ws.id, `m/reservations/${rental.id}`)} className="underline">{docNumber("RES", rental.number)} {rental.title}</Link></>}
+            {sale && <> · <Link to={workspacePath(ws.kind, ws.id, `m/garment_sales/${sale.id}`)} className="underline">{docNumber(SALE_PREFIX, sale.number)} {sale.title}</Link></>}</p>
           {fit.notes && <p className="mt-2 text-sm">{fit.notes}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -167,7 +181,7 @@ function FittingDetail({ id }: { id: string }) {
       </div>
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <CustomerMeasurements customerId={fit.customer_id} />
-        <AdjustmentsCard customerId={fit.customer_id} rentalId={fit.rental_id} fittingId={fit.id} />
+        <AdjustmentsCard customerId={fit.customer_id} rentalId={fit.rental_id} saleId={fit.garment_sale_id} fittingId={fit.id} />
       </div>
       {!readOnly && <div className="mt-8 border-t border-line pt-4"><Button variant="ghost" className="text-danger" icon={<Trash2 className="size-4" />} onClick={() => void remove()}>Eliminar prueba</Button></div>}
       {editing && <FittingDialog fitting={fit} onClose={() => setEditing(false)} />}
@@ -270,17 +284,22 @@ function MeasurementsTab() {
 }
 
 // ------------------------------------------------------------------ Ajustes
-/** Ajustes de una reservación (o de una prueba sin reservación). Se usa también dentro de la reservación. */
-export function AdjustmentsCard({ customerId, rentalId, fittingId }: { customerId: string; rentalId: string | null; fittingId?: string | null }) {
+/** Ajustes de una reservación, de una venta o de una prueba suelta. Se usa también dentro de la reservación y de la venta. */
+export function AdjustmentsCard({ customerId, rentalId, saleId, fittingId }: { customerId: string; rentalId: string | null; saleId?: string | null; fittingId?: string | null }) {
   const { ws, region, readOnly } = useWorkspace();
   const invalidate = useInvalidateAttire();
   const { data: all } = useAdjustments(ws.id);
   const { data: rentals } = useRentals(ws.id);
+  const { data: sales } = useGarmentSales(ws.id, !!saleId);
   const items = useRentalItems(rentalId ?? undefined);
+  const saleItems = useGarmentSaleItems(saleId ?? undefined);
   const rental = rentals?.find((r) => r.id === rentalId);
-  const currency = rental?.currency_code ?? region.currency_code;
-  const list = (all ?? []).filter((a) => (rentalId ? a.rental_id === rentalId : a.fitting_id === fittingId));
-  const garments = (items.data ?? []).filter((i) => i.resource_id);
+  const sale = sales?.find((s) => s.id === saleId);
+  const currency = rental?.currency_code ?? sale?.currency_code ?? region.currency_code;
+  const list = (all ?? []).filter((a) => (rentalId ? a.rental_id === rentalId : saleId ? a.garment_sale_id === saleId : a.fitting_id === fittingId));
+  const garments: { id: string; description: string; resource_id: string | null }[] = saleId
+    ? (saleItems.data ?? []).filter((i) => i.product_id).map((i) => ({ id: i.id, description: i.description, resource_id: null }))
+    : (items.data ?? []).filter((i) => i.resource_id);
   const [f, setF] = useState({ garment: "", description: "", assignee: "", due_on: "", cost: "" });
   const [error, setError] = useState<string | null>(null);
   const money = (n: number, c = currency) => formatMoney(Number(n), c, region.locale);
@@ -293,18 +312,18 @@ export function AdjustmentsCard({ customerId, rentalId, fittingId }: { customerI
     if (!garment) return setError("Elige o escribe la prenda.");
     if (!f.description.trim()) return setError("Escribe qué hay que ajustar.");
     setError(null);
-    const { error: er } = await supabase.from("fitting_adjustments").insert({ workspace_id: ws.id, customer_id: customerId, rental_id: rentalId, fitting_id: fittingId ?? null,
+    const { error: er } = await supabase.from("fitting_adjustments").insert({ workspace_id: ws.id, customer_id: customerId, rental_id: rentalId, garment_sale_id: rentalId ? null : saleId ?? null, fitting_id: fittingId ?? null,
       resource_id: g?.resource_id ?? null, garment: garment.slice(0, 160), description: f.description.trim(), assignee: f.assignee.trim() || null, due_on: f.due_on || null,
       cost: Number(f.cost) || 0, currency_code: currency });
     if (er) return setError(er.message);
     setF({ ...f, description: "", cost: "" }); await invalidate();
   }
   async function patch(a: Adjustment, p: Partial<Adjustment>) { const { error: er } = await supabase.from("fitting_adjustments").update(p).eq("id", a.id); if (er) setError(er.message); await invalidate(); }
-  const tailorMsg = (who: string) => `Hola${who ? ` ${who}` : ""}, estos son los ajustes${rental ? ` de ${rental.title}` : ""}:\n${pending.filter((a) => (a.assignee ?? "") === who)
+  const tailorMsg = (who: string) => `Hola${who ? ` ${who}` : ""}, estos son los ajustes${rental ? ` de ${rental.title}` : sale ? ` de ${sale.title}` : ""}:\n${pending.filter((a) => (a.assignee ?? "") === who)
     .map((a) => `• ${a.garment}: ${a.description}${a.due_on ? ` (para el ${new Date(`${a.due_on}T12:00:00Z`).toLocaleDateString("es-NI", { day: "numeric", month: "short", timeZone: "UTC" })})` : ""}`).join("\n")}`;
   return (
     <Card>
-      <CardHeader title="Ajustes" description={`${pending.length ? plural(pending.length, "pendiente", "pendientes") : "Nada pendiente"} · costo ${money(list.reduce((t, a) => t + Number(a.cost), 0))}${rentalId ? " (se suma al costo de la reservación)" : ""}`} />
+      <CardHeader title="Ajustes" description={`${pending.length ? plural(pending.length, "pendiente", "pendientes") : "Nada pendiente"} · costo ${money(list.reduce((t, a) => t + Number(a.cost), 0))}${rentalId ? " (se suma al costo de la reservación)" : saleId ? " (se resta de la ganancia de la venta)" : ""}`} />
       <ul className="divide-y divide-line border-t border-line">{list.map((a) => (
         <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm">
           <Scissors className="size-4 shrink-0 text-muted" />
@@ -341,18 +360,21 @@ function PendingAdjustments({ list, cname }: { list: Adjustment[]; cname: (id: s
   const { ws, region, readOnly } = useWorkspace();
   const invalidate = useInvalidateAttire();
   const { data: rentals } = useRentals(ws.id);
+  const { data: sales } = useGarmentSales(ws.id);
   if (!list.length) return <Card><EmptyState icon={<Scissors className="size-6" />} title="No hay ajustes pendientes">Cuando anotes un ajuste en una prueba o reservación, aparecerá aquí hasta que esté listo.</EmptyState></Card>;
   const sorted = [...list].sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999"));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: region.timezone }).format(new Date());
   return (
     <Card><ul className="divide-y divide-line">{sorted.map((a) => {
       const r = rentals?.find((x) => x.id === a.rental_id);
+      const sv = sales?.find((x) => x.id === a.garment_sale_id);
       const late = a.due_on && a.due_on < today;
       return (
         <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm">
           <span className="min-w-0 flex-1"><span className="font-medium">{a.garment}: {a.description}</span>
-            <span className="block text-xs text-muted">{[cname(a.customer_id), r && `${docNumber("RES", r.number)}`, a.assignee].filter(Boolean).join(" · ")}
-              {r && <> · <Link to={workspacePath(ws.kind, ws.id, `m/reservations/${r.id}`)} className="underline">ver reservación</Link></>}</span></span>
+            <span className="block text-xs text-muted">{[cname(a.customer_id), r && `${docNumber("RES", r.number)}`, sv && `${docNumber(SALE_PREFIX, sv.number)}`, a.assignee].filter(Boolean).join(" · ")}
+              {r && <> · <Link to={workspacePath(ws.kind, ws.id, `m/reservations/${r.id}`)} className="underline">ver reservación</Link></>}
+              {sv && <> · <Link to={workspacePath(ws.kind, ws.id, `m/garment_sales/${sv.id}`)} className="underline">ver venta</Link></>}</span></span>
           {a.due_on && <Badge tone={late ? "danger" : "neutral"}>{late ? "Atrasado · " : ""}{new Date(`${a.due_on}T12:00:00Z`).toLocaleDateString("es-NI", { day: "numeric", month: "short", timeZone: "UTC" })}</Badge>}
           <Select value={a.status} onChange={async (e) => { await supabase.from("fitting_adjustments").update({ status: e.target.value }).eq("id", a.id); await invalidate(); }} disabled={readOnly} className="h-9 w-36 text-sm" aria-label={`Estado de ${a.description}`}>
             {Object.entries(ADJ_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>

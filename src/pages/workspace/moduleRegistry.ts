@@ -76,6 +76,7 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     installations: lazy(() => import("@/pages/installations/InstallationsPage")),
     // Vestuario
     fittings: lazy(() => import("@/pages/attire/FittingsPage")),
+    garment_sales: lazy(() => import("@/pages/attire/GarmentSalesPage")),
   },
 };
 

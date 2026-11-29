@@ -12,6 +12,7 @@ import { useCateringOrders, useTastings } from "@/lib/catering";
 import { usePhotoSessions, usePrintOrders } from "@/lib/photoSessions";
 import { useInstallations } from "@/lib/installations";
 import { useAdjustments } from "@/lib/attire";
+import { useGarmentSales } from "@/lib/garmentSales";
 import { EXPENSE_CATEGORIES, useBusinessExpenses, type BusinessExpense } from "@/lib/catalog";
 import { CustomerSelect, SupplierSelect } from "@/components/QuickCreate";
 import { useBookings } from "@/lib/venues";
@@ -32,6 +33,7 @@ export default function FinancePage() {
   const { data: printRows } = usePrintOrders(ws.id, modules.some((m) => m.module_key === "print_orders"));
   const { data: adjRows } = useAdjustments(ws.id, modules.some((m) => m.module_key === "fittings"));
   const { data: installRows } = useInstallations(ws.id, modules.some((m) => m.module_key === "installations"));
+  const { data: saleRows } = useGarmentSales(ws.id, modules.some((m) => m.module_key === "garment_sales"));
   const { data: payments, isLoading } = usePayments(ws.id);
   const { data: quotes } = useQuotes(ws.id);
   const { data: events } = useEvents(ws.id);
@@ -100,10 +102,15 @@ export default function FinancePage() {
       const net = (n.quote_id ? 0 : Number(n.price)) + Number(n.damage_total);
       return { event_id: n.event_id, currency_code: n.currency_code, date: new Date(n.ready_by).toISOString().slice(0, 10), net, cost: n.quote_id ? 0 : Number(n.consumables_cost), gross: net, retained: 0 };
     }),
-    // Ajustes de sastrería sin reservación: solo costo
-    ...(adjRows ?? []).filter((a) => !a.rental_id && Number(a.cost) > 0).map((a) => ({ event_id: null as string | null, currency_code: a.currency_code,
+    // Ventas de prendas apartadas o entregadas: costo de lo vendido + sus ajustes de sastrería
+    ...(saleRows ?? []).filter((s) => s.status === "reserved" || s.status === "delivered").map((s) => ({ event_id: s.event_id, currency_code: s.currency_code, date: s.sold_on ?? s.created_at.slice(0, 10),
+      net: Number(s.subtotal) - Math.min(Number(s.discount_amount), Number(s.subtotal)),
+      cost: Number(s.cost_total) + (adjRows ?? []).filter((a) => a.garment_sale_id === s.id && a.currency_code === s.currency_code).reduce((t, a) => t + Number(a.cost), 0),
+      gross: Number(s.total), retained: 0 })),
+    // Ajustes de sastrería sin reservación ni venta: solo costo
+    ...(adjRows ?? []).filter((a) => !a.rental_id && !a.garment_sale_id && Number(a.cost) > 0).map((a) => ({ event_id: null as string | null, currency_code: a.currency_code,
       date: new Date(a.done_at ?? a.created_at).toISOString().slice(0, 10), net: 0, cost: Number(a.cost), gross: 0, retained: 0 })),
-  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows, adjRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [quotes, rentalRows, bookingRows, cateringRows, tastingRows, sessionRows, printRows, installRows, adjRows, saleRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Abrir en la moneda donde hay movimientos (si todo está en dólares, no mostrar córdobas en cero)
   useEffect(() => {
@@ -360,7 +367,7 @@ function ExpenseDialog({ expense, onClose }: { expense: BusinessExpense | null; 
 }
 
 export function PaymentDialog({ payment, defaults, onClose, onSaved }: {
-  payment?: Payment | null; defaults?: Partial<Pick<Payment, "customer_id" | "event_id" | "quote_id" | "rental_id" | "booking_id" | "currency_code" | "amount" | "kind">>;
+  payment?: Payment | null; defaults?: Partial<Pick<Payment, "customer_id" | "event_id" | "quote_id" | "rental_id" | "booking_id" | "garment_sale_id" | "currency_code" | "amount" | "kind">>;
   onClose: () => void; onSaved: () => void;
 }) {
   const { ws, region } = useWorkspace();
@@ -369,7 +376,7 @@ export function PaymentDialog({ payment, defaults, onClose, onSaved }: {
   const { data: quotes } = useQuotes(ws.id);
   const [f, setF] = useState({
     customer_id: payment?.customer_id ?? defaults?.customer_id ?? "", event_id: payment?.event_id ?? defaults?.event_id ?? "",
-    quote_id: payment?.quote_id ?? defaults?.quote_id ?? "", rental_id: payment?.rental_id ?? defaults?.rental_id ?? "", booking_id: payment?.booking_id ?? defaults?.booking_id ?? "", kind: payment?.kind ?? defaults?.kind ?? "deposit",
+    quote_id: payment?.quote_id ?? defaults?.quote_id ?? "", rental_id: payment?.rental_id ?? defaults?.rental_id ?? "", booking_id: payment?.booking_id ?? defaults?.booking_id ?? "", garment_sale_id: payment?.garment_sale_id ?? defaults?.garment_sale_id ?? "", kind: payment?.kind ?? defaults?.kind ?? "deposit",
     amount: String(payment?.amount ?? defaults?.amount ?? ""), currency_code: payment?.currency_code ?? defaults?.currency_code ?? region.currency_code,
     method: payment?.method ?? "transferencia", reference: payment?.reference ?? "", paid_at: payment?.paid_at ?? new Date().toISOString().slice(0, 10), notes: payment?.notes ?? "",
   });
@@ -382,7 +389,7 @@ export function PaymentDialog({ payment, defaults, onClose, onSaved }: {
     if (!f.customer_id) return setError("Elige el cliente.");
     if (!(Number(f.amount) > 0)) return setError("Ingresa un monto válido.");
     setBusy(true);
-    const row = { customer_id: f.customer_id, event_id: f.event_id || null, quote_id: f.quote_id || null, rental_id: f.rental_id || null, booking_id: f.booking_id || null, kind: f.kind, amount: Number(f.amount),
+    const row = { customer_id: f.customer_id, event_id: f.event_id || null, quote_id: f.quote_id || null, rental_id: f.rental_id || null, booking_id: f.booking_id || null, garment_sale_id: f.garment_sale_id || null, kind: f.kind, amount: Number(f.amount),
       currency_code: f.currency_code, method: f.method, reference: f.reference.trim() || null, paid_at: f.paid_at, notes: f.notes.trim() || null };
     const res = payment ? await supabase.from("customer_payments").update(row).eq("id", payment.id) : await supabase.from("customer_payments").insert({ ...row, workspace_id: ws.id });
     setBusy(false);
@@ -407,7 +414,7 @@ export function PaymentDialog({ payment, defaults, onClose, onSaved }: {
         <Button type="submit" form="payment-form" variant="accent" loading={busy}>Guardar</Button>
       </>}>
       <form id="payment-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Cliente">{(id) => <CustomerSelect id={id} value={f.customer_id} onChange={(v) => setF((s) => ({ ...s, customer_id: v, event_id: "", quote_id: "", rental_id: "", booking_id: "" }))} />}</Field>
+        <Field label="Cliente">{(id) => <CustomerSelect id={id} value={f.customer_id} onChange={(v) => setF((s) => ({ ...s, customer_id: v, event_id: "", quote_id: "", rental_id: "", booking_id: "", garment_sale_id: "" }))} />}</Field>
         <Field label="Evento" optional>{(id) => <Select id={id} value={f.event_id} onChange={(e) => set("event_id", e.target.value)}><option value="">Sin evento</option>{(events ?? []).filter((e) => e.customer_id === f.customer_id).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>}</Field>
         <Field label="Cotización" optional>{(id) => <Select id={id} value={f.quote_id} onChange={(e) => set("quote_id", e.target.value)}><option value="">Ninguna</option>{(quotes ?? []).filter((q) => q.customer_id === f.customer_id).map((q) => <option key={q.id} value={q.id}>{docNumber("COT", q.number)} · {q.title}</option>)}</Select>}</Field>
         <Field label="Tipo">{(id) => <Select id={id} value={f.kind} onChange={(e) => set("kind", e.target.value)}>{Object.entries(PAYMENT_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>

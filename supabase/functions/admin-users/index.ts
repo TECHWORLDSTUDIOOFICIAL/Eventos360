@@ -1,6 +1,8 @@
 // Eventos360 · Edge Function `admin-users`
 // Operaciones sobre cuentas de Auth que requieren service role, solo para administradores de plataforma.
-//   POST { action: "reset_password", userId }        → devuelve una contraseña temporal (se obliga a cambiarla)
+//   POST { action: "reset_password", userId, password?, mustChange? }
+//        → sin `password` genera una contraseña temporal; con `password` usa la que escribió el administrador.
+//          `mustChange` (por defecto true) obliga al cliente a crear una nueva al entrar.
 //   POST { action: "set_disabled", userId, disabled } → bloquea / desbloquea el inicio de sesión
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
@@ -63,8 +65,9 @@ Deno.serve(async (req) => {
   if (!UUID_RE.test(userId)) return json(req, 400, { error: "Usuario no válido" });
   if (userId === caller.user.id) return json(req, 400, { error: "No puedes aplicar esta acción a tu propia cuenta" });
 
-  const { data: target } = await admin.from("profiles").select("id, username").eq("id", userId).maybeSingle();
+  const { data: target } = await admin.from("profiles").select("id, username, is_demo").eq("id", userId).maybeSingle();
   if (!target) return json(req, 404, { error: "Usuario no encontrado" });
+  if (target.is_demo) return json(req, 400, { error: "Las cuentas de demostración no se modifican: su acceso lo maneja el sistema." });
   const { data: targetAdmin } = await admin.from("platform_admins").select("role").eq("user_id", userId).maybeSingle();
   if (targetAdmin && callerAdmin.role !== "owner") {
     return json(req, 403, { error: "Solo el propietario puede gestionar otros administradores" });
@@ -74,15 +77,21 @@ Deno.serve(async (req) => {
     admin.from("audit_logs").insert({ actor_id: caller.user.id, action, entity: "profile", entity_id: userId, details });
 
   if (body.action === "reset_password") {
-    const password = tempPassword();
+    const custom = typeof body.password === "string" ? body.password : "";
+    if (custom) {
+      if (custom.length < 8 || custom.length > 72) return json(req, 400, { error: "La contraseña debe tener entre 8 y 72 caracteres." });
+      if (!/[A-Za-z]/.test(custom) || !/[0-9]/.test(custom)) return json(req, 400, { error: "La contraseña debe incluir letras y números." });
+    }
+    const mustChange = body.mustChange !== false;
+    const password = custom || tempPassword();
     const { error } = await admin.auth.admin.updateUserById(userId, { password });
     if (error) {
       console.error("reset_password", error);
       return json(req, 500, { error: "No se pudo restablecer la contraseña" });
     }
-    await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
-    await audit("user.password_reset");
-    return json(req, 200, { ok: true, username: target.username, temporaryPassword: password });
+    await admin.from("profiles").update({ must_change_password: mustChange }).eq("id", userId);
+    await audit("user.password_reset", { custom: !!custom, must_change: mustChange });
+    return json(req, 200, { ok: true, username: target.username, temporaryPassword: password, mustChange });
   }
 
   if (body.action === "set_disabled") {
