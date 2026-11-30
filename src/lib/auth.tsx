@@ -1,3 +1,4 @@
+import { describeDevice } from "./device";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid) return;
-    const touch = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_activity").then(() => undefined); };   // la consulta solo se envía al usar then
+    const touch = () => { if (document.visibilityState === "visible") { const d = describeDevice(); void supabase.rpc("touch_activity", { p_kind: d.kind, p_label: d.label }).then(() => undefined); } };   // la consulta solo se envía al usar then
     touch();
     const t = setInterval(touch, 5 * 60 * 1000);
     document.addEventListener("visibilitychange", touch);

@@ -1,3 +1,4 @@
+import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { cx } from "@/components/ui";
 
 export type AccountType = "real" | "demo" | "test";
@@ -29,4 +30,12 @@ export function seenTone(iso: string | null) {
   if (!iso) return "bg-line";
   const h = (Date.now() - new Date(iso).getTime()) / 3600e3;
   return h < 24 ? "bg-ok" : h < 24 * 7 ? "bg-warn" : "bg-faint";
+}
+
+export interface DeviceInfo { label: string; kind: "phone" | "tablet" | "desktop"; first_seen_at?: string; last_seen_at: string; username?: string }
+const DEVICE_ICON = { phone: Smartphone, tablet: Tablet, desktop: Monitor } as const;
+/** "Celular · iPhone · Safari" → icono + "iPhone · Safari". */
+export function DeviceLine({ d, className }: { d: DeviceInfo; className?: string }) {
+  const Icon = DEVICE_ICON[d.kind] ?? Monitor;
+  return <span className={cx("inline-flex min-w-0 items-center gap-1 text-xs text-muted", className)} title={d.label}><Icon className="size-3.5 shrink-0" /><span className="truncate">{d.label.split(" · ").slice(1).join(" · ")}</span></span>;
 }

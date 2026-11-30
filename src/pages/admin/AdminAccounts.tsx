@@ -8,13 +8,13 @@ import { MODALITIES, STATUS_LABEL, STATUS_TONE } from "@/lib/modalities";
 import type { Plan, SubscriptionStatus, WorkspaceKind } from "@/lib/types";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { PaymentDialog } from "./AdminPayments";
-import { AccountTypeTabs, seenTone, type AccountType } from "./accountType";
+import { AccountTypeTabs, DeviceLine, seenTone, type AccountType, type DeviceInfo } from "./accountType";
 
 interface AccountRow {
   id: string; kind: WorkspaceKind; name: string; is_disabled: boolean; created_at: string;
   owner_id: string | null; owner_username: string | null; owner_name: string | null; owner_phone: string | null;
   plan_id: string | null; plan_name: string | null; subscription_status: SubscriptionStatus | null; period_end: string | null; specialties: string[];
-  account_type: AccountType; last_seen_at: string | null;
+  account_type: AccountType; last_seen_at: string | null; last_device: DeviceInfo | null;
 }
 
 export default function AdminAccounts() {
@@ -70,9 +70,10 @@ export default function AdminAccounts() {
                         {MODALITIES[a.kind].short}{a.specialties.length ? ` · ${a.specialties.map(specName).join(", ")}` : ""} · @{a.owner_username ?? "—"}{a.owner_phone ? ` · ${a.owner_phone}` : ""}
                       </span>
                     </span>
-                    <span className="w-32 text-right text-sm" title={a.last_seen_at ? formatDate(a.last_seen_at, { withTime: true }) : "Nadie se ha conectado"}>
+                    <span className="w-40 text-right text-sm" title={a.last_seen_at ? formatDate(a.last_seen_at, { withTime: true }) : "Nadie se ha conectado"}>
                       <span className="block text-[11px] uppercase tracking-wide text-faint">Última conexión</span>
                       <span className="flex items-center justify-end gap-1.5 font-medium"><span className={cx("size-2 rounded-full", seenTone(a.last_seen_at))} />{timeAgo(a.last_seen_at)}</span>
+                      {a.last_device && <DeviceLine d={a.last_device} className="max-w-full justify-end" />}
                     </span>
                     <span className="text-right text-sm">
                       <span className="block font-medium">{a.plan_name ?? "—"}</span>
@@ -140,7 +141,7 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
           {account.subscription_status && <Badge tone={STATUS_TONE[account.subscription_status]}>{STATUS_LABEL[account.subscription_status]}</Badge>}
           {account.account_type === "test" && <Badge tone="warn">Prueba</Badge>}
           {account.account_type === "demo" && <Badge tone="info">Demostración</Badge>}
-          <span className="text-muted">Propietario: {account.owner_name} (@{account.owner_username}) · Alta {formatDate(account.created_at)} · Última conexión: {account.last_seen_at ? formatDate(account.last_seen_at, { withTime: true }) : "nunca"}</span>
+          <span className="text-muted">Propietario: {account.owner_name} (@{account.owner_username}) · Alta {formatDate(account.created_at)} · Última conexión: {account.last_seen_at ? formatDate(account.last_seen_at, { withTime: true }) : "nunca"}{account.last_device ? ` desde ${account.last_device.label}${account.last_device.username ? ` (@${account.last_device.username})` : ""}` : ""}</span>
         </div>
         {account.account_type !== "demo" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">

@@ -8,12 +8,12 @@ import { formatDate, plural, timeAgo } from "@/lib/format";
 import { waNumber } from "@/lib/pro";
 import type { PlatformRole } from "@/lib/types";
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
-import { AccountTypeTabs, seenTone, type AccountType } from "./accountType";
+import { AccountTypeTabs, DeviceLine, seenTone, type AccountType, type DeviceInfo } from "./accountType";
 
 interface UserRow {
   id: string; username: string; full_name: string; phone: string | null; is_disabled: boolean; must_change_password: boolean;
   created_at: string; platform_role: PlatformRole | null; workspaces: number;
-  account_type: AccountType; last_seen_at: string | null;
+  account_type: AccountType; last_seen_at: string | null; devices: DeviceInfo[];
 }
 
 export default function AdminUsers() {
@@ -96,9 +96,21 @@ export default function AdminUsers() {
                   </div>
                   <div className="text-xs text-muted">{u.phone ?? "Sin teléfono"} · {plural(u.workspaces, "espacio", "espacios")} · Alta {formatDate(u.created_at)}</div>
                 </div>
-                <div className="w-36 text-right" title={u.last_seen_at ? formatDate(u.last_seen_at, { withTime: true }) : "Nunca se ha conectado"}>
+                <div className="w-44 text-right">
                   <div className="text-[11px] uppercase tracking-wide text-faint">Última conexión</div>
-                  <div className="flex items-center justify-end gap-1.5 text-sm font-medium"><span className={cx("size-2 rounded-full", seenTone(u.last_seen_at))} />{timeAgo(u.last_seen_at)}</div>
+                  <div className="flex items-center justify-end gap-1.5 text-sm font-medium" title={u.last_seen_at ? formatDate(u.last_seen_at, { withTime: true }) : "Nunca se ha conectado"}>
+                    <span className={cx("size-2 rounded-full", seenTone(u.last_seen_at))} />{timeAgo(u.last_seen_at)}</div>
+                  {u.devices[0] && (u.devices.length === 1 ? <DeviceLine d={u.devices[0]} className="max-w-full justify-end" /> : (
+                    <details className="group relative">
+                      <summary className="flex cursor-pointer list-none items-center justify-end gap-1"><DeviceLine d={u.devices[0]} /><span className="text-xs font-semibold text-[var(--accent)]">+{u.devices.length - 1}</span></summary>
+                      <div className="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-line bg-card p-3 text-left shadow-lg">
+                        <div className="mb-2 text-xs font-semibold">Dispositivos usados</div>
+                        <ul className="space-y-1.5">
+                          {u.devices.map((d) => <li key={d.label} className="flex items-center justify-between gap-2"><DeviceLine d={{ ...d, label: d.label }} /><span className="shrink-0 text-[11px] text-faint">{timeAgo(d.last_seen_at)}</span></li>)}
+                        </ul>
+                      </div>
+                    </details>
+                  ))}
                 </div>
                 {u.id !== profile?.id && (
                   <div className="flex gap-2">
