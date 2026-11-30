@@ -24,7 +24,8 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!loading && session && profile) return <Navigate to={state.from ?? "/espacios"} replace />;
+  // Una demo siempre entra a su propio espacio (nunca a una página que quedó de otra cuenta).
+  if (!loading && session && profile) return <Navigate to={demo || profile.is_demo ? "/espacios" : state.from ?? "/espacios"} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

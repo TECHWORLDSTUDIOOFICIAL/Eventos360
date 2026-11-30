@@ -19,6 +19,7 @@ export const useWorkspaceModules = (wsId: string | undefined) =>
   useQuery({
     queryKey: ["ws-modules", wsId],
     enabled: !!wsId,
+    retry: false,   // sin acceso no tiene sentido reintentar: el menú vuelve a la lista de espacios
     queryFn: async () => unwrap<WorkspaceModule[]>(await supabase.rpc("workspace_modules_for", { p_ws: wsId })),
   });
 

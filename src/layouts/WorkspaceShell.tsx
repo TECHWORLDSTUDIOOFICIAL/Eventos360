@@ -3,7 +3,7 @@ import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { Link, NavLink, Navigate, Outlet, useLocation, useOutletContext, useParams } from "react-router";
 import { ChevronDown, ChevronsUpDown, Compass, CreditCard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { unwrap, useMyWorkspaces, usePlatformSettings, useWorkspaceModules, whatsappLink } from "@/lib/queries";
 import { MODALITIES, workspacePath } from "@/lib/modalities";
@@ -32,11 +32,13 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
   const location = useLocation();
   const { profile, platformRole, signOut } = useAuth();
   const { data: workspaces, isLoading } = useMyWorkspaces();
-  const { data: modules, isLoading: loadingModules } = useWorkspaceModules(wsId);
+  const qc = useQueryClient();
+  const { data: modules, isLoading: loadingModules, isError: modulesError } = useWorkspaceModules(wsId);
   const { data: settings } = usePlatformSettings();
   const { data: region, isLoading: loadingRegion } = useQuery({
     queryKey: ["ws-region", wsId],
     enabled: !!wsId,
+    retry: false,
     queryFn: async () => unwrap<WorkspaceRegion>(await supabase.from("workspaces").select("timezone, locale, currency_code, tax_rate").eq("id", wsId).single()),
   });
   const [drawer, setDrawer] = useState(false);
@@ -46,8 +48,11 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
   });
 
   useEffect(() => setDrawer(false), [location.pathname]);
+  // Sin acceso a este espacio (lista vieja en memoria, cuenta cambiada o demo reiniciada): refrescar y volver a la lista.
+  useEffect(() => { if (modulesError) void qc.invalidateQueries({ queryKey: ["my-workspaces"] }); }, [modulesError, qc]);
 
   if (isLoading) return <FullPageSpinner />;
+  if (modulesError) return <Navigate to="/espacios" replace />;
   const ws = workspaces?.find((w) => w.id === wsId);
   if (!ws || ws.is_disabled) return <NotFound />;
   // Cada modalidad tiene su propio prefijo de rutas: corrige si se accede por otro.

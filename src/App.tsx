@@ -6,6 +6,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ChangePassword from "./pages/ChangePassword";
+import { signedOutOnPurpose } from "./lib/auth";
 import Workspaces from "./pages/Workspaces";
 import NotFound from "./pages/NotFound";
 const PublicInvitation = lazy(() => import("./pages/PublicInvitation"));
@@ -54,7 +55,8 @@ function RequireAuth() {
   const { loading, session, profile } = useAuth();
   const location = useLocation();
   if (loading) return <FullPageSpinner />;
-  if (!session) return <Navigate to="/acceso" replace state={{ from: location.pathname }} />;
+  // Si la persona cerró sesión a propósito, no se recuerda la página: quien entre después podría ser otra cuenta.
+  if (!session) return <Navigate to="/acceso" replace state={signedOutOnPurpose() ? null : { from: location.pathname }} />;
   if (!profile) return <Navigate to="/acceso" replace state={{ noProfile: true }} />;
   if (profile.must_change_password && location.pathname !== "/cambiar-clave") return <Navigate to="/cambiar-clave" replace />;
   return <Outlet />;
