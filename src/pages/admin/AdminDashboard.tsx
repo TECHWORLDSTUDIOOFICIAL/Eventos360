@@ -20,6 +20,7 @@ interface Metrics {
   expiring_7d: number;
   new_workspaces_30d: number;
   canceled_30d: number;
+  excluded?: { demo: number; test: number };
 }
 
 const moneyList = (m: Record<string, number>) => {
@@ -53,7 +54,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="animate-rise">
-      <PageHeader eyebrow="Administración" title="Resumen de la plataforma" description="Indicadores calculados con los datos reales registrados."
+      <PageHeader eyebrow="Administración" title="Resumen de la plataforma" description={data?.excluded ? `Solo cuentas reales. No incluye ${data.excluded.demo} cuentas de demostración ni ${data.excluded.test} de prueba.` : "Indicadores calculados con los datos reales registrados."}
         actions={<Link to="/admin/codigos"><Button icon={<KeyRound className="size-4" />}>Generar código</Button></Link>} />
       {error && <Alert tone="danger">{(error as Error).message}</Alert>}
       {isLoading || !data ? <Spinner /> : (

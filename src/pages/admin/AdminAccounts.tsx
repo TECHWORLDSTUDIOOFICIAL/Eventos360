@@ -1,18 +1,20 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Search } from "lucide-react";
+import { Building2, FlaskConical, Search, UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { unwrap, useSpecialties } from "@/lib/queries";
-import { daysUntil, formatDate, formatMoney } from "@/lib/format";
+import { daysUntil, formatDate, formatMoney, timeAgo } from "@/lib/format";
 import { MODALITIES, STATUS_LABEL, STATUS_TONE } from "@/lib/modalities";
 import type { Plan, SubscriptionStatus, WorkspaceKind } from "@/lib/types";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { PaymentDialog } from "./AdminPayments";
+import { AccountTypeTabs, seenTone, type AccountType } from "./accountType";
 
 interface AccountRow {
   id: string; kind: WorkspaceKind; name: string; is_disabled: boolean; created_at: string;
   owner_id: string | null; owner_username: string | null; owner_name: string | null; owner_phone: string | null;
   plan_id: string | null; plan_name: string | null; subscription_status: SubscriptionStatus | null; period_end: string | null; specialties: string[];
+  account_type: AccountType; last_seen_at: string | null;
 }
 
 export default function AdminAccounts() {
@@ -20,15 +22,22 @@ export default function AdminAccounts() {
   const [kind, setKind] = useState<WorkspaceKind | "">("");
   const [selected, setSelected] = useState<AccountRow | null>(null);
   const { data: specialties } = useSpecialties();
-  const { data, isLoading, error } = useQuery({
+  const [type, setType] = useState<AccountType>("real");
+  const [sort, setSort] = useState<"seen" | "created">("seen");
+  const { data: all, isLoading, error } = useQuery({
     queryKey: ["admin-accounts", search, kind],
     queryFn: async () => unwrap<AccountRow[]>(await supabase.rpc("admin_list_workspaces", { p_search: search || null, p_kind: kind || null })),
   });
   const specName = (k: string) => specialties?.find((s) => s.key === k)?.name ?? k;
+  const counts = useMemo(() => ({ real: 0, demo: 0, test: 0, ...Object.fromEntries((["real", "demo", "test"] as const).map((k) => [k, (all ?? []).filter((a) => a.account_type === k).length])) }), [all]);
+  const data = useMemo(() => (all ?? []).filter((a) => a.account_type === type).sort((a, b) =>
+    sort === "seen" ? (b.last_seen_at ?? "").localeCompare(a.last_seen_at ?? "") : b.created_at.localeCompare(a.created_at)), [all, type, sort]);
+  const current = selected ? (all ?? []).find((a) => a.id === selected.id) ?? selected : null;
 
   return (
     <div className="animate-rise">
       <PageHeader eyebrow="Administración" title="Cuentas" description="Espacios de trabajo de clientes, su plan y estado de suscripción." />
+      <AccountTypeTabs value={type} onChange={setType} counts={counts} />
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
@@ -38,11 +47,15 @@ export default function AdminAccounts() {
           <option value="">Todas las modalidades</option>
           {(Object.keys(MODALITIES) as WorkspaceKind[]).map((k) => <option key={k} value={k}>{MODALITIES[k].short}</option>)}
         </Select>
+        <Select value={sort} onChange={(e) => setSort(e.target.value as "seen" | "created")} className="w-auto" aria-label="Ordenar">
+          <option value="seen">Última conexión</option>
+          <option value="created">Más recientes</option>
+        </Select>
       </div>
       {error && <Alert tone="danger">{(error as Error).message}</Alert>}
       <Card>
-        {isLoading ? <Spinner /> : !data?.length ? (
-          <EmptyState icon={<Building2 className="size-6" />} title="No hay cuentas">Las cuentas aparecen aquí cuando un cliente se registra con su código.</EmptyState>
+        {isLoading ? <Spinner /> : !data.length ? (
+          <EmptyState icon={<Building2 className="size-6" />} title="No hay cuentas en esta sección">{type === "real" ? "Las cuentas aparecen aquí cuando un cliente se registra con su código." : null}</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {data.map((a) => {
@@ -56,6 +69,10 @@ export default function AdminAccounts() {
                       <span className="block truncate text-xs text-muted">
                         {MODALITIES[a.kind].short}{a.specialties.length ? ` · ${a.specialties.map(specName).join(", ")}` : ""} · @{a.owner_username ?? "—"}{a.owner_phone ? ` · ${a.owner_phone}` : ""}
                       </span>
+                    </span>
+                    <span className="w-32 text-right text-sm" title={a.last_seen_at ? formatDate(a.last_seen_at, { withTime: true }) : "Nadie se ha conectado"}>
+                      <span className="block text-[11px] uppercase tracking-wide text-faint">Última conexión</span>
+                      <span className="flex items-center justify-end gap-1.5 font-medium"><span className={cx("size-2 rounded-full", seenTone(a.last_seen_at))} />{timeAgo(a.last_seen_at)}</span>
                     </span>
                     <span className="text-right text-sm">
                       <span className="block font-medium">{a.plan_name ?? "—"}</span>
@@ -73,7 +90,7 @@ export default function AdminAccounts() {
           </ul>
         )}
       </Card>
-      {selected && <AccountDialog account={selected} onClose={() => setSelected(null)} />}
+      {current && <AccountDialog account={current} onClose={() => setSelected(null)} />}
     </div>
   );
 }
@@ -112,7 +129,7 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
     setBusy(null);
     if (error) return setMsg({ tone: "danger", text: error.message });
     setMsg({ tone: "ok", text: ok });
-    await Promise.all([qc.invalidateQueries({ queryKey: ["admin-accounts"] }), qc.invalidateQueries({ queryKey: ["admin-history", account.id] }), qc.invalidateQueries({ queryKey: ["admin-metrics"] })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: ["admin-accounts"] }), qc.invalidateQueries({ queryKey: ["admin-history", account.id] }), qc.invalidateQueries({ queryKey: ["admin-metrics"] }), qc.invalidateQueries({ queryKey: ["admin-users"] })]);
   }
 
   return (
@@ -121,8 +138,20 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
         <div className="flex flex-wrap gap-2 text-sm">
           <Badge tone="accent">{MODALITIES[account.kind].product}</Badge>
           {account.subscription_status && <Badge tone={STATUS_TONE[account.subscription_status]}>{STATUS_LABEL[account.subscription_status]}</Badge>}
-          <span className="text-muted">Propietario: {account.owner_name} (@{account.owner_username}) · Alta {formatDate(account.created_at)}</span>
+          {account.account_type === "test" && <Badge tone="warn">Prueba</Badge>}
+          {account.account_type === "demo" && <Badge tone="info">Demostración</Badge>}
+          <span className="text-muted">Propietario: {account.owner_name} (@{account.owner_username}) · Alta {formatDate(account.created_at)} · Última conexión: {account.last_seen_at ? formatDate(account.last_seen_at, { withTime: true }) : "nunca"}</span>
         </div>
+        {account.account_type !== "demo" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
+            <span className="text-muted">{account.account_type === "test" ? "Esta cuenta está marcada como prueba: no cuenta en el resumen." : "¿Es una cuenta interna de prueba? Márcala para que no cuente en el resumen."}</span>
+            <Button size="sm" variant="secondary" loading={busy === "test"} icon={account.account_type === "test" ? <UserCheck className="size-3.5" /> : <FlaskConical className="size-3.5" />}
+              onClick={() => void run("test", () => supabase.rpc("admin_set_workspace_test", { p_workspace_id: account.id, p_test: account.account_type !== "test" }),
+                account.account_type === "test" ? "La cuenta ahora cuenta como real." : "La cuenta quedó marcada como prueba.")}>
+              {account.account_type === "test" ? "Marcar como real" : "Marcar como prueba"}
+            </Button>
+          </div>
+        )}
         {msg && <Alert tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Alert>}
 
         <Card>

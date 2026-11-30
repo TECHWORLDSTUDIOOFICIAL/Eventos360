@@ -72,6 +72,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [loadProfile, qc]);
 
+  // Última conexión: se registra al abrir la app y mientras se usa (como máximo cada pocos minutos).
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return;
+    const touch = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_activity"); };
+    touch();
+    const t = setInterval(touch, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", touch);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", touch); };
+  }, [uid]);
+
   const signIn = useCallback(async (username: string, password: string) => {
     // Otra persona entra: nada de la sesión anterior (espacios, módulos, datos) debe quedar en memoria.
     qc.clear();

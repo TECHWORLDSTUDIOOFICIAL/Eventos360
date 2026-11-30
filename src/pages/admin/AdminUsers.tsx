@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, Lock, MessageCircle, Search, Unlock, Users } from "lucide-react";
+import { Check, Copy, FlaskConical, KeyRound, Lock, MessageCircle, Search, Unlock, UserCheck, Users } from "lucide-react";
 import { supabase, callFunction } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { unwrap } from "@/lib/queries";
-import { formatDate, plural } from "@/lib/format";
+import { formatDate, plural, timeAgo } from "@/lib/format";
 import { waNumber } from "@/lib/pro";
 import type { PlatformRole } from "@/lib/types";
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
+import { AccountTypeTabs, seenTone, type AccountType } from "./accountType";
 
 interface UserRow {
   id: string; username: string; full_name: string; phone: string | null; is_disabled: boolean; must_change_password: boolean;
   created_at: string; platform_role: PlatformRole | null; workspaces: number;
+  account_type: AccountType; last_seen_at: string | null;
 }
 
 export default function AdminUsers() {
@@ -22,10 +24,25 @@ export default function AdminUsers() {
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const { data, isLoading } = useQuery({
+  const [type, setType] = useState<AccountType>("real");
+  const [sort, setSort] = useState<"seen" | "created">("seen");
+  const { data: all, isLoading } = useQuery({
     queryKey: ["admin-users", search],
     queryFn: async () => unwrap<UserRow[]>(await supabase.rpc("admin_list_users", { p_search: search || null })),
   });
+  // Los administradores de la plataforma van con las cuentas reales (para poder ver su conexión), arriba.
+  const counts = useMemo(() => ({ real: 0, demo: 0, test: 0, ...Object.fromEntries((["real", "demo", "test"] as const).map((k) => [k, (all ?? []).filter((u) => u.account_type === k).length])) }), [all]);
+  const data = useMemo(() => (all ?? []).filter((u) => u.account_type === type).sort((a, b) =>
+    sort === "seen" ? (b.last_seen_at ?? "").localeCompare(a.last_seen_at ?? "") : b.created_at.localeCompare(a.created_at)), [all, type, sort]);
+
+  async function setTest(u: UserRow, test: boolean) {
+    if (test && !confirm(`¿Marcar a @${u.username} como cuenta de prueba? Sus espacios dejarán de contar en el resumen.`)) return;
+    setBusy(u.id); setError(null);
+    const { error: err } = await supabase.rpc("admin_set_user_test", { p_user: u.id, p_test: test });
+    setBusy(null);
+    if (err) return setError(err.message);
+    await Promise.all([qc.invalidateQueries({ queryKey: ["admin-users"] }), qc.invalidateQueries({ queryKey: ["admin-accounts"] }), qc.invalidateQueries({ queryKey: ["admin-metrics"] })]);
+  }
 
   async function resetPassword(u: UserRow, password: string, mustChange: boolean) {
     setBusy(u.id); setError(null);
@@ -50,14 +67,21 @@ export default function AdminUsers() {
   return (
     <div className="animate-rise">
       <PageHeader eyebrow="Administración" title="Usuarios" description="Restablece contraseñas olvidadas y bloquea accesos. Las cuentas no usan correo electrónico." />
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por usuario, nombre o teléfono" className="pl-10" />
+      <AccountTypeTabs value={type} onChange={setType} counts={counts} />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="relative min-w-60 flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por usuario, nombre o teléfono" className="pl-10" />
+        </div>
+        <Select value={sort} onChange={(e) => setSort(e.target.value as "seen" | "created")} className="w-auto" aria-label="Ordenar">
+          <option value="seen">Última conexión</option>
+          <option value="created">Más recientes</option>
+        </Select>
       </div>
       {error && <div className="mb-4"><Alert tone="danger" onClose={() => setError(null)}>{error}</Alert></div>}
       <Card>
-        {isLoading ? <Spinner /> : !data?.length ? (
-          <EmptyState icon={<Users className="size-6" />} title="Sin usuarios" />
+        {isLoading ? <Spinner /> : !data.length ? (
+          <EmptyState icon={<Users className="size-6" />} title="Sin usuarios en esta sección" />
         ) : (
           <ul className="divide-y divide-line">
             {data.map((u) => (
@@ -72,12 +96,20 @@ export default function AdminUsers() {
                   </div>
                   <div className="text-xs text-muted">{u.phone ?? "Sin teléfono"} · {plural(u.workspaces, "espacio", "espacios")} · Alta {formatDate(u.created_at)}</div>
                 </div>
+                <div className="w-36 text-right" title={u.last_seen_at ? formatDate(u.last_seen_at, { withTime: true }) : "Nunca se ha conectado"}>
+                  <div className="text-[11px] uppercase tracking-wide text-faint">Última conexión</div>
+                  <div className="flex items-center justify-end gap-1.5 text-sm font-medium"><span className={cx("size-2 rounded-full", seenTone(u.last_seen_at))} />{timeAgo(u.last_seen_at)}</div>
+                </div>
                 {u.id !== profile?.id && (
                   <div className="flex gap-2">
                     <Button size="sm" variant="secondary" icon={<KeyRound className="size-3.5" />} loading={busy === u.id} onClick={() => setResetting(u)}>Restablecer clave</Button>
                     <Button size="sm" variant="ghost" icon={u.is_disabled ? <Unlock className="size-3.5" /> : <Lock className="size-3.5" />} disabled={busy === u.id} onClick={() => void toggleDisabled(u)}>
                       {u.is_disabled ? "Desbloquear" : "Bloquear"}
                     </Button>
+                    {u.account_type !== "demo" && !u.platform_role && (
+                      <Button size="sm" variant="ghost" icon={u.account_type === "test" ? <UserCheck className="size-3.5" /> : <FlaskConical className="size-3.5" />} disabled={busy === u.id}
+                        onClick={() => void setTest(u, u.account_type !== "test")}>{u.account_type === "test" ? "Es real" : "Es prueba"}</Button>
+                    )}
                   </div>
                 )}
               </li>

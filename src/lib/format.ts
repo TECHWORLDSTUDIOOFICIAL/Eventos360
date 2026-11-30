@@ -38,3 +38,17 @@ export function daysUntil(value: string | Date | null | undefined, now: Date = n
 
 /** Singular o plural según la cantidad: plural(1, "tarea", "tareas") → "1 tarea". */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "hace 5 min", "hace 3 h", "ayer", "hace 12 días"… (para la última conexión). */
+export function timeAgo(value: string | Date | null | undefined, now: Date = new Date()): string {
+  if (!value) return "Nunca";
+  const d = typeof value === "string" ? new Date(value) : value;
+  const s = Math.max(0, Math.round((now.getTime() - d.getTime()) / 1000));
+  if (s < 90) return "Ahora";
+  const m = Math.round(s / 60); if (m < 60) return `Hace ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `Hace ${h} h`;
+  const days = Math.round(h / 24); if (days === 1) return "Ayer";
+  if (days < 30) return `Hace ${days} días`;
+  const mo = Math.round(days / 30); if (mo < 12) return `Hace ${mo} ${mo === 1 ? "mes" : "meses"}`;
+  const y = Math.round(days / 365); return `Hace ${y} ${y === 1 ? "año" : "años"}`;
+}
