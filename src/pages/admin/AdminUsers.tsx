@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, FlaskConical, KeyRound, Lock, MessageCircle, Search, Unlock, UserCheck, Users } from "lucide-react";
+import { Check, Copy, FlaskConical, History, KeyRound, Lock, MessageCircle, Search, Unlock, UserCheck, Users } from "lucide-react";
 import { supabase, callFunction } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { unwrap } from "@/lib/queries";
@@ -8,6 +8,7 @@ import { formatDate, plural, timeAgo } from "@/lib/format";
 import { waNumber } from "@/lib/pro";
 import type { PlatformRole } from "@/lib/types";
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
+import { ConnectionsDialog } from "./ConnectionsDialog";
 import { AccountTypeTabs, DeviceLine, seenTone, type AccountType, type DeviceInfo } from "./accountType";
 
 interface UserRow {
@@ -25,6 +26,7 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<AccountType>("real");
+  const [historyOf, setHistoryOf] = useState<UserRow | null>(null);
   const [sort, setSort] = useState<"seen" | "created">("seen");
   const { data: all, isLoading } = useQuery({
     queryKey: ["admin-users", search],
@@ -112,8 +114,10 @@ export default function AdminUsers() {
                     </details>
                   ))}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="ghost" icon={<History className="size-3.5" />} onClick={() => setHistoryOf(u)}>Historial</Button>
                 {u.id !== profile?.id && (
-                  <div className="flex gap-2">
+                  <>
                     <Button size="sm" variant="secondary" icon={<KeyRound className="size-3.5" />} loading={busy === u.id} onClick={() => setResetting(u)}>Restablecer clave</Button>
                     <Button size="sm" variant="ghost" icon={u.is_disabled ? <Unlock className="size-3.5" /> : <Lock className="size-3.5" />} disabled={busy === u.id} onClick={() => void toggleDisabled(u)}>
                       {u.is_disabled ? "Desbloquear" : "Bloquear"}
@@ -122,14 +126,16 @@ export default function AdminUsers() {
                       <Button size="sm" variant="ghost" icon={u.account_type === "test" ? <UserCheck className="size-3.5" /> : <FlaskConical className="size-3.5" />} disabled={busy === u.id}
                         onClick={() => void setTest(u, u.account_type !== "test")}>{u.account_type === "test" ? "Es real" : "Es prueba"}</Button>
                     )}
-                  </div>
+                  </>
                 )}
+                </div>
               </li>
             ))}
           </ul>
         )}
       </Card>
       {resetting && <ResetDialog user={resetting} busy={busy === resetting.id} onClose={() => setResetting(null)} onReset={(p, m) => void resetPassword(resetting, p, m)} />}
+      {historyOf && <ConnectionsDialog title={`Conexiones de @${historyOf.username} · últimos 7 días`} userId={historyOf.id} onClose={() => setHistoryOf(null)} />}
       {temp && <ResultDialog temp={temp} onClose={() => setTemp(null)} />}
     </div>
   );

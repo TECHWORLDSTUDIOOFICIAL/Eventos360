@@ -59,7 +59,7 @@ export default function VenueHome() {
           : <Stat label="Confirmados este mes" value={d.confirmed_month} icon={<CalendarCheck className="size-4" />} />}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Próximos eventos" action={<Link to={base("m/bookings")} className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)]">Ver todos<ArrowRight className="size-4" /></Link>} />
           {!upcoming.length ? <p className="px-5 py-8 text-center text-sm text-muted">Sin eventos próximos.</p> : (

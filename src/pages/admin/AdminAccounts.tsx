@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, FlaskConical, Search, UserCheck } from "lucide-react";
+import { Building2, FlaskConical, History, Search, UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { unwrap, useSpecialties } from "@/lib/queries";
 import { daysUntil, formatDate, formatMoney, timeAgo } from "@/lib/format";
@@ -8,6 +8,7 @@ import { MODALITIES, STATUS_LABEL, STATUS_TONE } from "@/lib/modalities";
 import type { Plan, SubscriptionStatus, WorkspaceKind } from "@/lib/types";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { PaymentDialog } from "./AdminPayments";
+import { ConnectionsDialog } from "./ConnectionsDialog";
 import { AccountTypeTabs, DeviceLine, seenTone, type AccountType, type DeviceInfo } from "./accountType";
 
 interface AccountRow {
@@ -106,6 +107,7 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
   const [payOpen, setPayOpen] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [showConns, setShowConns] = useState(false);
 
   const plans = useQuery({
     queryKey: ["admin-plans-kind", account.kind],
@@ -143,6 +145,11 @@ function AccountDialog({ account, onClose }: { account: AccountRow; onClose: () 
           {account.account_type === "demo" && <Badge tone="info">Demostración</Badge>}
           <span className="text-muted">Propietario: {account.owner_name} (@{account.owner_username}) · Alta {formatDate(account.created_at)} · Última conexión: {account.last_seen_at ? formatDate(account.last_seen_at, { withTime: true }) : "nunca"}{account.last_device ? ` desde ${account.last_device.label}${account.last_device.username ? ` (@${account.last_device.username})` : ""}` : ""}</span>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
+          <span className="text-muted">Desde qué dispositivos y a qué horas entraron los usuarios de esta cuenta en los últimos 7 días.</span>
+          <Button size="sm" variant="secondary" icon={<History className="size-3.5" />} onClick={() => setShowConns(true)}>Ver historial de conexiones</Button>
+        </div>
+        {showConns && <ConnectionsDialog title={`Conexiones de ${account.name} · últimos 7 días`} workspaceId={account.id} onClose={() => setShowConns(false)} />}
         {account.account_type !== "demo" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
             <span className="text-muted">{account.account_type === "test" ? "Esta cuenta está marcada como prueba: no cuenta en el resumen." : "¿Es una cuenta interna de prueba? Márcala para que no cuente en el resumen."}</span>

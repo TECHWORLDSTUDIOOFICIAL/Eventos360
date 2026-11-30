@@ -16,6 +16,12 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000aa02', true);
 select public.touch_activity('phone', 'Celular · iPhone · Safari');
 select public.touch_activity('bogus', 'X');
+select public.touch_activity('phone', 'Celular · iPhone · Safari');   -- misma conexión (menos de 30 min)
+select public.touch_activity('desktop', 'Computadora · Windows · Chrome');
+do $$ begin
+  perform public.admin_connections('00000000-0000-0000-0000-00000000aa02');
+  raise exception 'FALLO: un cliente leyó el historial';
+exception when insufficient_privilege then null; end $$;
 do $$ begin
   perform 1 from public.user_devices;
   raise exception 'FALLO: un cliente leyó user_activity';
@@ -40,9 +46,11 @@ do $$ declare m jsonb := public.admin_metrics(); n_before int; begin
   if (select account_type from public.admin_list_users('t21_real')) <> 'real' then raise exception 'FALLO: usuario real mal clasificado'; end if;
   if (select account_type from public.admin_list_workspaces('T21 Prueba')) <> 'test' then raise exception 'FALLO: espacio no marcado como prueba'; end if;
   if (select last_seen_at from public.admin_list_users('t21_real')) is null then raise exception 'FALLO: sin última conexión'; end if;
-  if (select devices->0->>'label' from public.admin_list_users('t21_real')) is distinct from 'Celular · iPhone · Safari' then raise exception 'FALLO: dispositivo no registrado'; end if;
-  if (select jsonb_array_length(devices) from public.admin_list_users('t21_real')) <> 1 then raise exception 'FALLO: se guardó un dispositivo inválido'; end if;
-  if (select last_device->>'kind' from public.admin_list_workspaces('T21 Real')) is distinct from 'phone' then raise exception 'FALLO: espacio sin dispositivo'; end if;
+  if not (select devices @> '[{"label":"Celular · iPhone · Safari"}]' from public.admin_list_users('t21_real')) then raise exception 'FALLO: dispositivo no registrado'; end if;
+  if (select jsonb_array_length(devices) from public.admin_list_users('t21_real')) <> 2 then raise exception 'FALLO: se guardó un dispositivo inválido'; end if;
+  if (select last_device is null from public.admin_list_workspaces('T21 Real')) then raise exception 'FALLO: espacio sin dispositivo'; end if;
+  if (select count(*) from public.admin_connections('00000000-0000-0000-0000-00000000aa02')) <> 2 then raise exception 'FALLO: historial esperaba 2 conexiones, hay %', (select count(*) from public.admin_connections('00000000-0000-0000-0000-00000000aa02')); end if;
+  if (select count(*) from public.admin_connections(null, '00000000-0000-0000-0000-00000000ab02')) <> 2 then raise exception 'FALLO: historial del espacio'; end if;
   if (select last_seen_at from public.admin_list_workspaces('T21 Real')) is null then raise exception 'FALLO: espacio sin última conexión'; end if;
   if (m->'excluded'->>'test')::int < 1 then raise exception 'FALLO: métricas no excluyen pruebas'; end if;
 end $$;
