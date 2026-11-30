@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Entra a una cuenta de demostración: el servidor abre la sesión (la contraseña nunca llega al navegador). */
   const signInDemo = useCallback(async (key: string) => {
     const t = await callFunction<{ access_token: string; refresh_token: string }>("demo", { action: "login", key });
+    try { sessionStorage.setItem("e360:tour:demo", "1"); } catch { /* sin almacenamiento: no se muestra el recorrido */ }
     const { data, error } = await supabase.auth.setSession({ access_token: t.access_token, refresh_token: t.refresh_token });
     if (error || !data.session) throw new Error("No se pudo abrir la demostración. Intenta de nuevo.");
     setSession(data.session);

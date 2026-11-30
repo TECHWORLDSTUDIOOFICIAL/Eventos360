@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { GuidedTour, type TourStep } from "@/components/GuidedTour";
 import { Link, NavLink, Navigate, Outlet, useLocation, useOutletContext, useParams } from "react-router";
-import { ChevronsUpDown, CreditCard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Compass, CreditCard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
@@ -39,6 +40,10 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
     queryFn: async () => unwrap<WorkspaceRegion>(await supabase.from("workspaces").select("timezone, locale, currency_code, tax_rate").eq("id", wsId).single()),
   });
   const [drawer, setDrawer] = useState(false);
+  const [tourReq, setTourReq] = useState(0);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(() => {
+    try { return JSON.parse(localStorage.getItem(`e360:nav:${wsId}`) ?? "null"); } catch { return null; }
+  });
 
   useEffect(() => setDrawer(false), [location.pathname]);
 
@@ -68,6 +73,16 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
     : [...NAV_GROUPS.map((g) => ({ title: g.title, items: navModules.filter((m) => g.keys.includes(m.module_key)) })),
        { title: "Más", items: navModules.filter((m) => !NAV_GROUPS.some((g) => g.keys.includes(m.module_key))) }].filter((s) => s.items.length);
   const homeLabel = "Inicio";
+  // Menú largo: se muestran abiertas las secciones del día a día; las demás se abren con un toque.
+  const activeKey = location.pathname.match(/\/m\/([^/?]+)/)?.[1];
+  const longMenu = navModules.length > 12;
+  const hasActive = (title: string) => sections.find((s) => s.title === title)?.items.some((m) => m.module_key === activeKey) === true;
+  const isOpen = (title: string) => !title || hasActive(title) || (openGroups?.[title] ?? (!longMenu || title === "Operación" || title === "Ventas"));
+  const toggleGroup = (title: string) => {
+    const next = { ...(openGroups ?? Object.fromEntries(sections.map((s) => [s.title, isOpen(s.title)]))), [title]: !isOpen(title) };
+    setOpenGroups(next);
+    try { localStorage.setItem(`e360:nav:${ws.id}`, JSON.stringify(next)); } catch { /* sin almacenamiento */ }
+  };
   const HomeIcon = moduleMeta(homeKey).icon;
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -79,7 +94,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
       <div className="px-4 pb-4 pt-5">
         <Link to={base} aria-label="Eventos360, inicio"><Logo suffix={meta.short} height={30} /></Link>
       </div>
-      <Link to="/espacios" className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-line bg-paper/60 px-3 py-2.5 hover:border-line-strong">
+      <Link to="/espacios" data-tour="workspace" className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-line bg-paper/60 px-3 py-2.5 hover:border-line-strong">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--accent)] font-display font-semibold text-white">{ws.name.charAt(0).toUpperCase()}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{ws.name}</span>
@@ -88,11 +103,18 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
         <ChevronsUpDown className="size-4 text-faint" />
       </Link>
       <div className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        <NavLink to={base} end className={linkCls}><HomeIcon className="size-[18px]" />{homeLabel}</NavLink>
+        <NavLink to={base} end className={linkCls} data-tour="home"><HomeIcon className="size-[18px]" />{homeLabel}</NavLink>
         {sections.map((s) => (
-          <div key={s.title || "main"} className={s.title ? "pt-3" : ""}>
-            {s.title && <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">{s.title}</div>}
-            {s.items.map((m) => {
+          <div key={s.title || "main"} className={s.title ? "pt-3" : ""} data-tour={s.title ? `group-${s.title}` : "group-main"}>
+            {s.title && (
+              <button type="button" onClick={() => toggleGroup(s.title)} aria-expanded={isOpen(s.title)}
+                className="flex w-full items-center gap-2 rounded-lg px-3 pb-1 pt-0.5 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-faint hover:text-ink-soft">
+                <span className="flex-1">{s.title}</span>
+                {!isOpen(s.title) && <span className="rounded-full bg-ink/5 px-1.5 text-[10px] tracking-normal">{s.items.length}</span>}
+                <ChevronDown className={cx("size-3.5 transition-transform", !isOpen(s.title) && "-rotate-90")} />
+              </button>
+            )}
+            {isOpen(s.title) && s.items.map((m) => {
               const Icon = moduleMeta(m.module_key).icon;
               return (
                 <NavLink key={m.module_key} to={`${base}/m/${m.module_key}`} className={linkCls}>
@@ -105,9 +127,14 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
         ))}
       </div>
       <div className="space-y-0.5 border-t border-line px-3 py-3">
+        <button type="button" data-tour="help" onClick={() => { setDrawer(false); setTourReq((n) => n + 1); }} className={cx(linkCls({ isActive: false }), "w-full")}>
+          <Compass className="size-[18px]" />Recorrido guiado
+        </button>
+        <div data-tour="account">
         <NavLink to={`${base}/suscripcion`} className={linkCls}><CreditCard className="size-[18px]" />Suscripción</NavLink>
         {canManage && <NavLink to={`${base}/configuracion`} className={linkCls}><Settings className="size-[18px]" />Configuración</NavLink>}
         {platformRole && <Link to="/admin" className={linkCls({ isActive: false })}><ShieldCheck className="size-[18px]" />Administración</Link>}
+        </div>
         <div className="flex items-center gap-3 px-3 pt-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{profile?.full_name}</div>
@@ -128,7 +155,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
       {/* Barra superior móvil */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-card/95 px-4 py-3 backdrop-blur lg:hidden print:hidden">
         <Link to={base} className="min-w-0" aria-label="Eventos360, inicio"><Logo suffix={meta.short} height={26} /></Link>
-        <button onClick={() => setDrawer(true)} className="rounded-lg p-2 hover:bg-ink/5" aria-label="Abrir menú"><Menu className="size-5" /></button>
+        <button onClick={() => setDrawer(true)} data-tour="menu-button" className="rounded-lg p-2 hover:bg-ink/5" aria-label="Abrir menú"><Menu className="size-5" /></button>
       </div>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -142,7 +169,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
 
       <div className="min-w-0">
         {profile?.is_demo && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-brand px-4 py-2 text-sm text-white sm:px-8 print:hidden">
+          <div data-tour="demo-banner" className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-brand px-4 py-2 text-sm text-white sm:px-8 print:hidden">
             <span className="min-w-0 flex-1"><b>Cuenta de demostración.</b> Prueba todo con libertad: cada noche vuelve a sus datos originales.</span>
             {whatsappLink(settings, `Hola, probé la demostración de ${meta.product} (${ws.name}) y quiero mi propia cuenta.`) &&
               <a href={whatsappLink(settings, `Hola, probé la demostración de ${meta.product} (${ws.name}) y quiero mi propia cuenta.`)!} target="_blank" rel="noreferrer"
@@ -163,10 +190,74 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
             </Alert>
           </div>
         )}
+        <ShellTour kind={kind} product={meta.product} wsName={ws.name} sections={sections.map((s) => ({ title: s.title, labels: s.items.map((m) => m.label) }))}
+          isDemo={!!profile?.is_demo} userId={profile?.id ?? ""} request={tourReq} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">
           <Outlet context={{ ws, region: region ?? { timezone: "America/Managua", locale: "es-NI", currency_code: "NIO", tax_rate: 15 }, modules: modules ?? [], canManage, readOnly } satisfies WorkspaceContext} />
         </main>
       </div>
     </div>
   );
+}
+
+// ------------------------------------------------------------------ Recorrido guiado
+const GROUP_INTRO: Record<string, string> = {
+  "Operación": "El día a día de tu trabajo",
+  "Espacios": "Tus salones y jardines, con sus tarifas",
+  "Ventas": "Clientes y todo lo que vendes",
+  "Inventario": "Lo que tienes y su estado",
+  "Administración": "Dinero, personal y reportes",
+  "Más": "Otras herramientas",
+};
+const list = (labels: string[]) => labels.length <= 5 ? labels.join(", ") : `${labels.slice(0, 5).join(", ")} y ${labels.length - 5} más`;
+const tourDone = (userId: string, kind: string) => `e360:tour:v1:${userId}:${kind}`;
+export const DEMO_TOUR_FLAG = "e360:tour:demo";
+
+/** Muestra el recorrido la primera vez que alguien entra a su espacio, y en cada ingreso a una cuenta de demostración. */
+function ShellTour({ kind, product, wsName, sections, isDemo, userId, request }: {
+  kind: WorkspaceKind; product: string; wsName: string; sections: { title: string; labels: string[] }[]; isDemo: boolean; userId: string; request: number;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    let show = false;
+    try { show = isDemo ? sessionStorage.getItem(DEMO_TOUR_FLAG) === "1" : localStorage.getItem(tourDone(userId, kind)) !== "done"; } catch { show = false; }
+    if (!show) return;
+    const t = setTimeout(() => setOpen(true), 700);
+    return () => clearTimeout(t);
+  }, [userId, kind, isDemo]);
+  useEffect(() => { if (request > 0) setOpen(true); }, [request]);
+  if (!open) return null;
+
+  const close = () => {
+    setOpen(false);
+    try { if (isDemo) sessionStorage.removeItem(DEMO_TOUR_FLAG); else localStorage.setItem(tourDone(userId, kind), "done"); } catch { /* sin almacenamiento */ }
+  };
+  const personal = kind === "personal";
+  const steps: TourStep[] = [
+    { title: isDemo ? `Bienvenido a la demostración de ${product}` : `Bienvenido a ${product}`,
+      body: <>Te mostramos en un minuto dónde está cada cosa{isDemo ? <> de <b>{wsName}</b></> : null}. Puedes saltar el recorrido cuando quieras y volver a verlo desde el menú, en <b>Recorrido guiado</b>.</> },
+    ...(isDemo ? [{ target: "demo-banner", title: "Esta es una cuenta de prueba",
+      body: <>Tiene datos de ejemplo para que veas el sistema funcionando. Crea, cambia y borra lo que quieras: cada noche vuelve a su estado original. Cuando quieras la tuya, toca <b>Quiero mi cuenta</b>.</> }] : []),
+    { target: "workspace", fallback: "menu-button", title: personal ? "Tu evento" : "Tu negocio",
+      body: personal ? "Aquí ves el nombre de tu evento. Si tienes más de un espacio en Eventos360, desde aquí cambias de uno a otro."
+        : "Aquí ves el nombre de tu negocio. Si manejas más de un espacio (por ejemplo, dos negocios), desde aquí cambias de uno a otro." },
+    { target: "home", fallback: "menu-button", title: "Inicio",
+      body: personal ? "Tu resumen: cuánto falta para el evento, invitados confirmados, presupuesto y las próximas tareas."
+        : <>Tu resumen del día: lo que viene, lo que hay que cobrar y los pendientes. Si eres nuevo, sigue los <b>Primeros pasos</b> que aparecen ahí.</> },
+    ...sections.filter((s) => s.labels.length).map((s): TourStep => personal
+      ? { target: "group-main", fallback: "menu-button", title: "Todo para organizar tu evento", body: <>En el menú tienes: {list(s.labels)}. Cada pantalla explica arriba para qué sirve.</> }
+      : { target: `group-${s.title}`, fallback: "menu-button", title: `${s.title}: ${GROUP_INTRO[s.title] ?? ""}`.replace(/: $/, ""),
+          body: <>Aquí están: <b>{list(s.labels)}</b>.{s.title === "Ventas" ? " Cotiza, convierte en contrato y registra los pagos." : s.title === "Administración" ? " Finanzas te dice cuánto te quedó de verdad, sin contar el IVA." : ""} Si una sección está cerrada, tócala para abrirla.</> }),
+    { target: "account", fallback: "menu-button", title: "Tu plan y la configuración",
+      body: personal ? "En Suscripción ves tu plan y lo renuevas con un código. En Configuración cambias los datos de tu evento."
+        : "En Suscripción ves tu plan, sus límites y lo renuevas con un código. En Configuración pones el logo, la moneda, el IVA y los datos que salen en tus documentos." },
+    { target: "help", fallback: "menu-button", title: "¿Quieres repasarlo?",
+      body: "Este recorrido queda aquí. Ábrelo cuando quieras, por ejemplo para mostrárselo a alguien de tu equipo." },
+    { title: "¡Todo listo!",
+      body: isDemo ? <>Explora con libertad: entra a cualquier sección y abre los registros de ejemplo. Si te gusta, toca <b>Quiero mi cuenta</b> y te ayudamos a empezar.</>
+        : personal ? "Empieza por Mi evento: pon la fecha y el lugar, y luego agrega a tus invitados."
+        : <>Te recomendamos empezar por <b>Inicio → Primeros pasos</b>: completa los datos de tu negocio y registra tu primer cliente.</> },
+  ];
+  return <GuidedTour steps={steps} onClose={close} />;
 }

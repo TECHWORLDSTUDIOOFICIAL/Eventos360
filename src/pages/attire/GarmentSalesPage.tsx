@@ -32,7 +32,7 @@ const TABS: { key: string; label: string; statuses: SaleStatus[] | null }[] = [
   { key: "entregadas", label: "Entregadas", statuses: ["delivered"] },
   { key: "canceladas", label: "Canceladas", statuses: ["canceled"] },
   { key: "todas", label: "Todas", statuses: null },
-  { key: "prendas", label: "Prendas en venta", statuses: null },
+  { key: "prendas", label: "Prendas a la venta", statuses: null },
 ];
 
 const StatusBadge = ({ s }: { s: Pick<GarmentSale, "status"> }) => <Badge tone={SALE_STATUS[s.status].tone}>{SALE_STATUS[s.status].label}</Badge>;
@@ -73,7 +73,7 @@ function SaleList() {
           {isLoading ? <Spinner /> : !data?.length ? (
             <EmptyState icon={<ShoppingBag className="size-6" />} title="Aún no tienes ventas"
               action={!readOnly && <Link to={newUrl}><Button variant="accent">Crear la primera</Button></Link>}>
-              Primero agrega en "Prendas en venta" lo que tienes para vender, con su costo y precio. Luego crea la venta con el cliente.
+              Primero agrega en "Prendas a la venta" lo que tienes para vender, con su costo y precio. Luego crea la venta con el cliente.
             </EmptyState>
           ) : !list.length ? <p className="px-5 py-10 text-center text-sm text-muted">No hay ventas en esta vista.</p> : (
             <ul className="divide-y divide-line">
@@ -589,7 +589,7 @@ function ItemsCard({ sale: s, items, editable, money, showCost, onError }: {
             {showCost && <Input type="number" min={0} step="0.01" value={service.cost} onChange={(e) => setService((x) => ({ ...x, cost: e.target.value }))} placeholder="Costo" aria-label="Costo del servicio" className="text-right" />}
             <Button type="submit" variant="ghost" icon={<Plus className="size-4" />} disabled={!service.description.trim()}>Servicio</Button>
           </form>
-          {!products?.length && <p className="text-xs text-muted">No tienes prendas a la venta. Agrégalas en la pestaña "Prendas en venta".</p>}
+          {!products?.length && <p className="text-xs text-muted">No tienes prendas a la venta. Agrégalas en la pestaña "Prendas a la venta".</p>}
         </div>
       )}
     </Card>
