@@ -25,7 +25,9 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
 
   // Una demo siempre entra a su propio espacio (nunca a una página que quedó de otra cuenta).
-  if (!loading && session && profile) return <Navigate to={demo || profile.is_demo ? "/espacios" : state.from ?? "/espacios"} replace />;
+  // Quien ya está en una demo y pide otra (por ejemplo desde la portada) puede elegirla aquí mismo.
+  const switchingDemo = !!profile?.is_demo && params.get("demo") === "1" && !demo;
+  if (!loading && session && profile && !switchingDemo) return <Navigate to={demo || profile.is_demo ? "/espacios" : state.from ?? "/espacios"} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
