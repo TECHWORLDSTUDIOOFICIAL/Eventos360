@@ -1,9 +1,19 @@
 import type { ReactNode } from "react";
+import { isLegacy } from "@/lib/invitationTemplates";
+import { InvitationDesign } from "./invitations/InvitationDesign";
 import { CalendarDays, Clock, MapPin, Navigation, Shirt } from "lucide-react";
 import { cx } from "./ui";
 
 export interface InvitationView {
-  template: "elegante" | "floral" | "moderno" | "fiesta";
+  /** Clave de plantilla: las 4 clásicas ("elegante", "floral", "moderno", "fiesta") o una de la galería. */
+  template: string;
+  palette?: string | null;
+  name_font?: string | null;
+  show_countdown?: boolean;
+  show_schedule?: boolean;
+  schedule?: { time: string; title: string }[];
+  gifts_text?: string | null;
+  hashtag?: string | null;
   accent_color: string;
   title: string | null;
   message: string | null;
@@ -23,7 +33,7 @@ const TEMPLATES = {
   fiesta: { bg: "#1d1530", ink: "#fbf7ef", soft: "#cbbfdc", font: "font-display", ornament: "✸" },
 } as const;
 
-export const TEMPLATE_LABELS: Record<InvitationView["template"], string> = {
+export const TEMPLATE_LABELS: Record<string, string> = {
   elegante: "Elegante", floral: "Floral", moderno: "Moderno", fiesta: "Noche de fiesta",
 };
 
@@ -32,10 +42,18 @@ function fmt(iso: string | null, tz: string, locale: string, o: Intl.DateTimeFor
   try { return new Intl.DateTimeFormat(locale, { timeZone: tz, ...o }).format(new Date(iso)); } catch { return null; }
 }
 
-/** Tarjeta de invitación (vista previa en el panel y página pública). */
-/** `print`: versión para papel (media carta), sin sombras y más compacta. */
-export function InvitationCard({ v, children, print }: { v: InvitationView; children?: ReactNode; print?: boolean }) {
-  const t = TEMPLATES[v.template];
+/**
+ * Tarjeta de invitación (vista previa en el panel, página pública e impresión).
+ * `print`: versión para papel, sin sombras y más compacta. `live`: cuenta regresiva en vivo.
+ */
+export function InvitationCard({ v, children, print, live }: { v: InvitationView; children?: ReactNode; print?: boolean; live?: boolean }) {
+  if (!isLegacy(v.template)) return <InvitationDesign v={v} print={print} live={live}>{children}</InvitationDesign>;
+  return <LegacyCard v={v} print={print}>{children}</LegacyCard>;
+}
+
+/** Las 4 plantillas originales ("Clásicas"). */
+function LegacyCard({ v, children, print }: { v: InvitationView; children?: ReactNode; print?: boolean }) {
+  const t = TEMPLATES[v.template as keyof typeof TEMPLATES];
   const e = v.event;
   const rawDate = fmt(e.starts_at, e.timezone, e.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const date = rawDate ? rawDate.charAt(0).toUpperCase() + rawDate.slice(1) : null;

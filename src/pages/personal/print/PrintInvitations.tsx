@@ -6,10 +6,14 @@ import { guestName, invitationUrl, publicMediaUrl, useGuestGroups, useGuests, ty
 import { workspacePath } from "@/lib/modalities";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
 import { InvitationCard, type InvitationView } from "@/components/InvitationCard";
+import { isLegacy, resolveDesign } from "@/lib/invitationTemplates";
 import { PrintLayout, Sheet, type Paper } from "@/components/PrintLayout";
 import { Alert, Select, Spinner } from "@/components/ui";
 
-interface InvRow { template: InvitationView["template"]; accent_color: string; title: string | null; message: string | null; dress_code: string | null; rsvp_deadline: string | null; is_published: boolean }
+interface InvRow {
+  template: string; accent_color: string; title: string | null; message: string | null; dress_code: string | null; rsvp_deadline: string | null; is_published: boolean;
+  palette: string | null; name_font: string | null; show_schedule: boolean; gifts_text: string | null; hashtag: string | null;
+}
 
 /** Invitaciones listas para imprimir: una por invitado (con su nombre y QR para confirmar) o una general. */
 export default function PrintInvitations({ event }: { event: EventRow }) {
@@ -19,6 +23,10 @@ export default function PrintInvitations({ event }: { event: EventRow }) {
   const inv = useQuery({
     queryKey: ["invitation", event.id],
     queryFn: async () => unwrap<InvRow | null>(await supabase.from("invitations").select("*").eq("event_id", event.id).maybeSingle()),
+  });
+  const schedule = useQuery({
+    queryKey: ["schedule-items", event.id],
+    queryFn: async () => unwrap<{ start_time: string; title: string }[]>(await supabase.from("event_schedule_items").select("start_time,title").eq("event_id", event.id).order("start_time")),
   });
   const [mode, setMode] = useState<"guests" | "general">("guests");
   const [group, setGroup] = useState("");
@@ -42,10 +50,12 @@ export default function PrintInvitations({ event }: { event: EventRow }) {
   const base: Omit<InvitationView, "guestName"> = {
     template: i?.template ?? "elegante", accent_color: i?.accent_color ?? "#b9802a", title: i?.title ?? null, message: i?.message ?? null,
     dress_code: i?.dress_code ?? null, rsvp_deadline: i?.rsvp_deadline ?? null,
+    palette: i?.palette ?? null, name_font: i?.name_font ?? null, show_countdown: false, show_schedule: i?.show_schedule ?? false,
+    schedule: (schedule.data ?? []).map((s) => ({ time: s.start_time.slice(0, 5), title: s.title })), gifts_text: i?.gifts_text ?? null, hashtag: i?.hashtag ?? null,
     event: { name: event.name, honorees: event.honorees, starts_at: event.starts_at, venue_name: event.venue_name, venue_address: event.venue_address,
       venue_map_url: null, cover_url: publicMediaUrl(event.cover_path), timezone: region.timezone, locale: region.locale },
   };
-  const accent = base.accent_color;
+  const accent = isLegacy(base.template) ? base.accent_color : (() => { const d = resolveDesign(base.template, base.palette, null); return base.palette === "custom" ? base.accent_color : d.palette.accent; })();
 
   return (
     <PrintLayout title="Imprimir invitaciones" backTo={workspacePath(ws.kind, ws.id, "m/invitations")} paper={paper}

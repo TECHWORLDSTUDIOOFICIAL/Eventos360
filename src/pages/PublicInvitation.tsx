@@ -1,17 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Minus, Plus, XCircle } from "lucide-react";
+import { CalendarHeart, CheckCircle2, Minus, Plus, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { publicMediaUrl } from "@/lib/events";
 import { InvitationCard, type InvitationView } from "@/components/InvitationCard";
+import { CalendarButtons, InvitationExperience } from "@/components/invitations/InvitationExperience";
+import { isLegacy, resolveDesign } from "@/lib/invitationTemplates";
 import { Logo } from "@/components/Logo";
 import { Alert, Button, Spinner, Textarea, cx } from "@/components/ui";
 
+interface ExpiredData { expired: true; event: { name: string; honorees: string | null }; invitation: { template: string; accent_color: string; palette: string | null } }
 interface PublicData {
+  expired?: false;
+  schedule?: { time: string; title: string }[];
   guest: { first_name: string; last_name: string | null; max_companions: number; status: string; adults: number; children: number; rsvp_message: string | null; responded_at: string | null };
-  event: { name: string; honorees: string | null; starts_at: string | null; venue_name: string | null; venue_address: string | null; venue_map_url: string | null; cover_path: string | null; timezone: string; locale: string };
-  invitation: { template: InvitationView["template"]; accent_color: string; title: string | null; message: string | null; dress_code: string | null; rsvp_deadline: string | null; rsvp_open: boolean };
+  event: { name: string; honorees: string | null; starts_at: string | null; ends_at: string | null; venue_name: string | null; venue_address: string | null; venue_map_url: string | null; cover_path: string | null; timezone: string; locale: string };
+  invitation: {
+    template: string; accent_color: string; title: string | null; message: string | null; dress_code: string | null; rsvp_deadline: string | null; rsvp_open: boolean;
+    palette?: string | null; name_font?: string | null; opening?: "sobre" | "cortina" | "ninguna"; show_countdown?: boolean; show_schedule?: boolean;
+    gifts_text?: string | null; hashtag?: string | null; music_path?: string | null;
+  };
 }
 
 /** Página pública de invitación con confirmación de asistencia (no requiere cuenta). */
@@ -22,7 +31,7 @@ export default function PublicInvitation() {
     queryFn: async () => {
       const { data: d, error } = await supabase.rpc("public_invitation", { p_token: token });
       if (error) throw new Error(error.message);
-      return d as PublicData | null;
+      return d as PublicData | ExpiredData | null;
     },
   });
 
@@ -40,24 +49,50 @@ export default function PublicInvitation() {
     );
   }
 
-  const v: InvitationView = {
-    ...data.invitation,
-    event: { ...data.event, cover_url: publicMediaUrl(data.event.cover_path) },
-    guestName: [data.guest.first_name, data.guest.last_name].filter(Boolean).join(" "),
-  };
-  return (
-    <div className="min-h-dvh px-3 py-6 sm:py-12" style={{ background: `radial-gradient(1200px 600px at 50% -10%, ${data.invitation.accent_color}22, transparent 60%), #f3efe8` }}>
-      <div className="mx-auto max-w-xl">
-        <InvitationCard v={v}>
-          <Rsvp token={token!} data={data} onSaved={() => void refetch()} />
-        </InvitationCard>
-        <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted">Invitación creada con <Logo className="scale-75" /></p>
+  const legacy = isLegacy(data.invitation.template);
+  const design = legacy ? null : resolveDesign(data.invitation.template, data.invitation.palette, null);
+  const accent = design ? (data.invitation.palette === "custom" ? data.invitation.accent_color : design.palette.accent) : data.invitation.accent_color;
+  const page = design ? design.palette.page : "#f3efe8";
+  const names = data.event.honorees || data.event.name;
+
+  if (data.expired) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-5 text-center" style={{ background: page }}>
+        <div className="max-w-sm">
+          <CalendarHeart className="mx-auto size-12" style={{ color: accent }} />
+          <h1 className="mt-4 font-display text-3xl font-semibold">{names}</h1>
+          <p className="mt-3 text-muted">Este evento ya pasó. ¡Gracias por acompañarnos! La invitación ya no está disponible.</p>
+          <p className="mt-10 flex items-center justify-center gap-2 text-xs text-muted">Invitación creada con <Logo className="scale-75" /></p>
+        </div>
       </div>
+    );
+  }
+
+  const i = data.invitation;
+  const guest = [data.guest.first_name, data.guest.last_name].filter(Boolean).join(" ");
+  const v: InvitationView = {
+    ...i, schedule: data.schedule ?? [],
+    event: { ...data.event, cover_url: publicMediaUrl(data.event.cover_path) },
+    guestName: guest,
+  };
+  const music = i.music_path ? supabase.storage.from("invitation-music").getPublicUrl(i.music_path).data.publicUrl : null;
+  return (
+    <div className="min-h-dvh px-3 py-6 sm:py-12" style={{ background: legacy ? `radial-gradient(1200px 600px at 50% -10%, ${accent}22, transparent 60%), ${page}` : page }}>
+      <InvitationExperience template={i.template} palette={i.palette} nameFont={i.name_font} opening={i.opening ?? "ninguna"} names={names} guestName={guest} musicUrl={music}>
+        <div className="mx-auto max-w-xl">
+          <InvitationCard v={v} live>
+            <CalendarButtons title={names === data.event.name ? data.event.name : `${data.event.name} · ${names}`} starts={data.event.starts_at} ends={data.event.ends_at}
+              location={[data.event.venue_name, data.event.venue_address].filter(Boolean).join(", ")} details={`Tu invitación: ${window.location.href}`} color={accent} />
+            <Rsvp token={token!} data={data} accent={accent} onSaved={() => void refetch()} />
+          </InvitationCard>
+          <p className="mx-auto mt-8 flex w-fit items-center justify-center gap-2 rounded-full bg-white/90 px-4 py-1 text-xs text-muted">Invitación creada con <Logo className="scale-75" /></p>
+        </div>
+      </InvitationExperience>
     </div>
   );
 }
 
-function Rsvp({ token, data, onSaved }: { token: string; data: PublicData; onSaved: () => void }) {
+function Rsvp({ token, data, accent, onSaved }: { token: string; data: PublicData; accent: string; onSaved: () => void }) {
   const g = data.guest;
   const maxPeople = g.max_companions + 1;
   const answered = g.status === "confirmed" || g.status === "declined";
@@ -68,7 +103,6 @@ function Rsvp({ token, data, onSaved }: { token: string; data: PublicData; onSav
   const [message, setMessage] = useState(g.rsvp_message ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const accent = data.invitation.accent_color;
 
   if (!data.invitation.rsvp_open && !answered) {
     return <p className="text-center text-sm opacity-80">La confirmación de asistencia ya cerró. Si necesitas avisar algo, contacta a los anfitriones.</p>;
