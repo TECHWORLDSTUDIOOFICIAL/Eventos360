@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid) return;
-    const touch = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_activity"); };
+    const touch = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_activity").then(() => undefined); };   // la consulta solo se envía al usar then
     touch();
     const t = setInterval(touch, 5 * 60 * 1000);
     document.addEventListener("visibilitychange", touch);
