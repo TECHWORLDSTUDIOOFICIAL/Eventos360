@@ -26,14 +26,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Compilar
-        # Con dominio propio (variable CUSTOM_DOMAIN del repositorio) la app vive en "/";
-        # sin él, en https://<usuario>.github.io/Eventos360/
+        # Dominio propio: la app vive en la raíz de https://eventos360oficial.com
+        # (la dirección anterior de GitHub Pages redirige sola a esta).
         env:
-          BASE_PATH: ${{ vars.CUSTOM_DOMAIN != '' && '/' || '/Eventos360/' }}
+          BASE_PATH: /
         run: npm run build
       - name: Dominio propio (CNAME)
-        if: ${{ vars.CUSTOM_DOMAIN != '' }}
-        run: echo "${{ vars.CUSTOM_DOMAIN }}" > dist/CNAME
+        run: echo "${{ vars.CUSTOM_DOMAIN || 'eventos360oficial.com' }}" > dist/CNAME
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
