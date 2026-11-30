@@ -79,7 +79,7 @@ export default function BusinessHome() {
         )}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Próximas entregas" action={has("deliveries") && <Link to={base("m/deliveries")} className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)]">Ver todas<ArrowRight className="size-4" /></Link>} />
           {!nextOut.length ? <p className="px-5 py-8 text-center text-sm text-muted">No hay entregas pendientes.</p> : (
@@ -106,7 +106,7 @@ export default function BusinessHome() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {has("inventory") && <QuickLink to={base("m/inventory")} icon={<Boxes className="size-5" />} title="Inventario" text={`${d.resources} artículos · ${d.units.toLocaleString(region.locale)} unidades`} />}
         {has("maintenance") && <QuickLink to={base("m/maintenance")} icon={<Wrench className="size-5" />} title="Daños y mantenimiento" text={d.maintenance_units ? `${d.maintenance_units} unidades fuera de servicio` : "Todo en servicio"} />}
         {has("team") && <QuickLink to={base("m/team")} icon={<ShieldCheck className="size-5" />} title="Equipo" text="Usuarios y permisos" />}

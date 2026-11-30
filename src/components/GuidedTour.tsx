@@ -13,6 +13,10 @@ export interface TourStep {
   target?: string;
   /** Otro elemento a usar si el primero no se ve (ej. el botón ☰ del teléfono). */
   fallback?: string;
+  /** El elemento está en el menú lateral (en el teléfono hay que abrirlo). */
+  menu?: boolean;
+  /** Sección del menú que debe verse abierta en este paso. */
+  group?: string;
   title: string;
   body: React.ReactNode;
 }
@@ -29,7 +33,7 @@ function findVisible(sel?: string): HTMLElement | null {
   return null;
 }
 
-export function GuidedTour({ steps, onClose }: { steps: TourStep[]; onClose: (completed: boolean) => void }) {
+export function GuidedTour({ steps, onClose, onStep }: { steps: TourStep[]; onClose: (completed: boolean) => void; onStep?: (step: TourStep) => void }) {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [vw, setVw] = useState(() => window.innerWidth);
@@ -45,12 +49,17 @@ export function GuidedTour({ steps, onClose }: { steps: TourStep[]; onClose: (co
   }, [step.target, step.fallback]);
 
   // Al cambiar de paso: llevar el elemento a la vista y medirlo
+  // (si el paso necesita el menú abierto, se abre primero y se espera a que aparezca)
+  useLayoutEffect(() => { onStep?.(step); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const el = findVisible(step.target) ?? findVisible(step.fallback);
-    if (el) el.scrollIntoView({ block: "nearest", inline: "nearest" });
-    measure();
-    const t = setTimeout(measure, 260);   // después de que termine el desplazamiento
-    return () => clearTimeout(t);
+    const show = () => {
+      const el = findVisible(step.target) ?? findVisible(step.fallback);
+      if (el) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      measure();
+    };
+    show();
+    const t = [setTimeout(show, 90), setTimeout(measure, 320), setTimeout(measure, 600)];   // después de abrir el menú y desplazar
+    return () => t.forEach(clearTimeout);
   }, [i, measure, step.target, step.fallback]);
 
   useEffect(() => {

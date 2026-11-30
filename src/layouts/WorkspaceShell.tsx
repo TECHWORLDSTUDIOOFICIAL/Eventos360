@@ -43,6 +43,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
   });
   const [drawer, setDrawer] = useState(false);
   const [tourReq, setTourReq] = useState(0);
+  const [tourGroup, setTourGroup] = useState<string | null>(null);   // sección que el recorrido está mostrando
   const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(() => {
     try { return JSON.parse(localStorage.getItem(`e360:nav:${wsId}`) ?? "null"); } catch { return null; }
   });
@@ -82,7 +83,7 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
   const activeKey = location.pathname.match(/\/m\/([^/?]+)/)?.[1];
   const longMenu = navModules.length > 12;
   const hasActive = (title: string) => sections.find((s) => s.title === title)?.items.some((m) => m.module_key === activeKey) === true;
-  const isOpen = (title: string) => !title || hasActive(title) || (openGroups?.[title] ?? (!longMenu || title === "Operación" || title === "Ventas"));
+  const isOpen = (title: string) => !title || title === tourGroup || hasActive(title) || (openGroups?.[title] ?? (!longMenu || title === "Operación" || title === "Ventas"));
   const toggleGroup = (title: string) => {
     const next = { ...(openGroups ?? Object.fromEntries(sections.map((s) => [s.title, isOpen(s.title)]))), [title]: !isOpen(title) };
     setOpenGroups(next);
@@ -196,7 +197,8 @@ export default function WorkspaceShell({ kind }: { kind: WorkspaceKind }) {
           </div>
         )}
         <ShellTour kind={kind} product={meta.product} wsName={ws.name} sections={sections.map((s) => ({ title: s.title, labels: s.items.map((m) => m.label) }))}
-          isDemo={!!profile?.is_demo} userId={profile?.id ?? ""} request={tourReq} />
+          isDemo={!!profile?.is_demo} userId={profile?.id ?? ""} request={tourReq}
+          onStep={(st) => { setTourGroup(st?.group ?? null); if (!isDesktop()) setDrawer(!!st?.menu); }} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">
           <Outlet context={{ ws, region: region ?? { timezone: "America/Managua", locale: "es-NI", currency_code: "NIO", tax_rate: 15 }, modules: modules ?? [], canManage, readOnly } satisfies WorkspaceContext} />
         </main>
@@ -219,8 +221,11 @@ const tourDone = (userId: string, kind: string) => `e360:tour:v1:${userId}:${kin
 export const DEMO_TOUR_FLAG = "e360:tour:demo";
 
 /** Muestra el recorrido la primera vez que alguien entra a su espacio, y en cada ingreso a una cuenta de demostración. */
-function ShellTour({ kind, product, wsName, sections, isDemo, userId, request }: {
+const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;   // igual que lg: (menú fijo)
+
+function ShellTour({ kind, product, wsName, sections, isDemo, userId, request, onStep }: {
   kind: WorkspaceKind; product: string; wsName: string; sections: { title: string; labels: string[] }[]; isDemo: boolean; userId: string; request: number;
+  onStep: (step: TourStep | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -236,6 +241,7 @@ function ShellTour({ kind, product, wsName, sections, isDemo, userId, request }:
 
   const close = () => {
     setOpen(false);
+    onStep(null);
     try { if (isDemo) sessionStorage.removeItem(DEMO_TOUR_FLAG); else localStorage.setItem(tourDone(userId, kind), "done"); } catch { /* sin almacenamiento */ }
   };
   const personal = kind === "personal";
@@ -244,25 +250,28 @@ function ShellTour({ kind, product, wsName, sections, isDemo, userId, request }:
       body: <>Te mostramos en un minuto dónde está cada cosa{isDemo ? <> de <b>{wsName}</b></> : null}. Puedes saltar el recorrido cuando quieras y volver a verlo desde el menú, en <b>Recorrido guiado</b>.</> },
     ...(isDemo ? [{ target: "demo-banner", title: "Esta es una cuenta de prueba",
       body: <>Tiene datos de ejemplo para que veas el sistema funcionando. Crea, cambia y borra lo que quieras: cada noche vuelve a su estado original. Cuando quieras la tuya, toca <b>Quiero mi cuenta</b>.</> }] : []),
-    { target: "workspace", fallback: "menu-button", title: personal ? "Tu evento" : "Tu negocio",
+    ...(!isDesktop() ? [{ target: "menu-button", title: "Tu menú está aquí",
+      body: <>En el celular, todas las secciones están en este botón <b>☰</b>. Tócalo cuando quieras ir a otra parte. Ahora te lo abrimos para mostrarte qué hay.</> }] : []),
+    { target: "workspace", menu: true, title: personal ? "Tu evento" : "Tu negocio",
       body: personal ? "Aquí ves el nombre de tu evento. Si tienes más de un espacio en Eventos360, desde aquí cambias de uno a otro."
         : "Aquí ves el nombre de tu negocio. Si manejas más de un espacio (por ejemplo, dos negocios), desde aquí cambias de uno a otro." },
-    { target: "home", fallback: "menu-button", title: "Inicio",
+    { target: "home", menu: true, title: "Inicio",
       body: personal ? "Tu resumen: cuánto falta para el evento, invitados confirmados, presupuesto y las próximas tareas."
         : <>Tu resumen del día: lo que viene, lo que hay que cobrar y los pendientes. Si eres nuevo, sigue los <b>Primeros pasos</b> que aparecen ahí.</> },
     ...sections.filter((s) => s.labels.length).map((s): TourStep => personal
-      ? { target: "group-main", fallback: "menu-button", title: "Todo para organizar tu evento", body: <>En el menú tienes: {list(s.labels)}. Cada pantalla explica arriba para qué sirve.</> }
-      : { target: `group-${s.title}`, fallback: "menu-button", title: `${s.title}: ${GROUP_INTRO[s.title] ?? ""}`.replace(/: $/, ""),
-          body: <>Aquí están: <b>{list(s.labels)}</b>.{s.title === "Ventas" ? " Cotiza, convierte en contrato y registra los pagos." : s.title === "Administración" ? " Finanzas te dice cuánto te quedó de verdad, sin contar el IVA." : ""} Si una sección está cerrada, tócala para abrirla.</> }),
-    { target: "account", fallback: "menu-button", title: "Tu plan y la configuración",
+      ? { target: "group-main", menu: true, title: "Todo para organizar tu evento", body: <>En el menú tienes: {list(s.labels)}. Cada pantalla explica arriba para qué sirve.</> }
+      : { target: `group-${s.title}`, menu: true, group: s.title, title: `${s.title}: ${GROUP_INTRO[s.title] ?? ""}`.replace(/: $/, ""),
+          body: <>Aquí están: <b>{list(s.labels)}</b>.{s.title === "Ventas" ? " Cotiza, convierte en contrato y registra los pagos." : s.title === "Administración" ? " Finanzas te dice cuánto te quedó de verdad, sin contar el IVA." : ""} Toca el nombre de una sección para abrirla o cerrarla.</> }),
+    { target: "account", menu: true, title: "Tu plan y la configuración",
       body: personal ? "En Suscripción ves tu plan y lo renuevas con un código. En Configuración cambias los datos de tu evento."
         : "En Suscripción ves tu plan, sus límites y lo renuevas con un código. En Configuración pones el logo, la moneda, el IVA y los datos que salen en tus documentos." },
-    { target: "help", fallback: "menu-button", title: "¿Quieres repasarlo?",
-      body: "Este recorrido queda aquí. Ábrelo cuando quieras, por ejemplo para mostrárselo a alguien de tu equipo." },
+    { target: "help", menu: true, title: "¿Quieres repasarlo?",
+      body: isDesktop() ? "Este recorrido queda aquí. Ábrelo cuando quieras, por ejemplo para mostrárselo a alguien de tu equipo."
+        : <>Este recorrido queda aquí, dentro del menú <b>☰</b>. Ábrelo cuando quieras, por ejemplo para mostrárselo a alguien de tu equipo.</> },
     { title: "¡Todo listo!",
       body: isDemo ? <>Explora con libertad: entra a cualquier sección y abre los registros de ejemplo. Si te gusta, toca <b>Quiero mi cuenta</b> y te ayudamos a empezar.</>
         : personal ? "Empieza por Mi evento: pon la fecha y el lugar, y luego agrega a tus invitados."
         : <>Te recomendamos empezar por <b>Inicio → Primeros pasos</b>: completa los datos de tu negocio y registra tu primer cliente.</> },
   ];
-  return <GuidedTour steps={steps} onClose={close} />;
+  return <GuidedTour steps={steps} onClose={close} onStep={onStep} />;
 }
