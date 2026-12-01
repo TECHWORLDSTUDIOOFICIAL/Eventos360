@@ -32,6 +32,7 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     shifts: lazy(() => import("@/pages/staff/ShiftsPage")),
     team: lazy(() => import("@/pages/business/TeamPage")),
     reports: lazy(() => import("@/pages/reports/ReportsPage")),
+    website: lazy(() => import("@/pages/site/SiteEditorPage")),
   },
   business: {
     // Comunes con Profesional
@@ -48,6 +49,7 @@ export const MODULE_PAGES: Partial<Record<WorkspaceKind, Record<string, Page>>> 
     workforce: lazy(() => import("@/pages/staff/WorkforcePage")),
     shifts: lazy(() => import("@/pages/staff/ShiftsPage")),
     reports: lazy(() => import("@/pages/reports/ReportsPage")),
+    website: lazy(() => import("@/pages/site/SiteEditorPage")),
     // Alquiler e inventario
     inventory: lazy(() => import("@/pages/business/InventoryPage")),
     reservations: lazy(() => import("@/pages/business/RentalsPage")),

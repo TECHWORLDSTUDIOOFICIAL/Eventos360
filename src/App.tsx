@@ -15,6 +15,7 @@ const PublicWorker = lazy(() => import("./pages/PublicWorker"));
 const PublicGallery = lazy(() => import("./pages/PublicGallery"));
 const PublicMinisession = lazy(() => import("./pages/PublicMinisession"));
 const PublicPortfolio = lazy(() => import("./pages/PublicPortfolio"));
+const PublicSite = lazy(() => import("./pages/PublicSite"));
 const PublicDesign = lazy(() => import("./pages/PublicDesign"));
 const Legal = lazy(() => import("./pages/Legal"));
 const PublicVenues = lazy(() => import("./pages/PublicVenues"));
@@ -122,6 +123,8 @@ export default function App() {
         </Route>
       </Route>
 
+      {/* Página web de un negocio: eventos360oficial.com/<direccion> (las rutas fijas tienen prioridad) */}
+      <Route path="/:slug" element={<Suspense fallback={<FullPageSpinner />}><PublicSite /></Suspense>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

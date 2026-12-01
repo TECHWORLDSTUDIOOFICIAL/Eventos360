@@ -3,7 +3,7 @@ import {
   ClipboardCheck, ClipboardList, Contact, FileSignature, FileText, Hammer, Heart, Home, Image, LayoutDashboard,
   ListChecks, Mail, Package, PartyPopper, Receipt, RotateCcw, Sparkles, Truck, UserCog, Users, UtensilsCrossed,
   Wallet, Wrench, type LucideIcon, CalendarCheck, Clock, Tag, Carrot, CookingPot, Store,
-  CalendarHeart, Images, Printer, Scissors, ShoppingBag,
+  CalendarHeart, Images, Printer, Scissors, ShoppingBag, Globe,
 } from "lucide-react";
 
 /**
@@ -68,6 +68,7 @@ export const MODULES: Record<string, ModuleMeta> = {
   minisessions: m(CalendarHeart, "Mini-sesiones de temporada con horarios que tus clientes reservan solos.", 10),
   print_orders: m(Printer, "Pedidos de impresión desde la galería del cliente, con costo y ganancia.", 10),
   deliverables: m(Image, "Galerías privadas para tus clientes: favoritas, descargas, filtros de edición y enlaces de Drive o YouTube.", 10),
+  website: m(Globe, "Tu página web pública con tu nombre: servicios, precios, promociones y pedidos por WhatsApp.", 13),
   portfolio: m(Images, "Página pública con tus mejores trabajos y formulario de consulta.", 10),
 };
 
@@ -79,9 +80,9 @@ export const SPECIALTY_ICONS: Record<string, LucideIcon> = {
 /** Módulos ya implementados por modalidad (el resto indica su etapa). */
 const IMPLEMENTED: Record<string, string[]> = {
   personal: ["home", "my_event", "guests", "invitations", "budget", "suppliers", "seating", "schedule", "tasks", "inspiration", "reports"],
-  professional: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports", "team"],
+  professional: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports", "team", "website"],
   business: ["dashboard", "customers", "events", "quotes", "contracts", "calendar", "finance", "suppliers", "tasks", "guests", "invitations", "seating", "schedule", "budget", "catalog", "packages", "workforce", "shifts", "reports",
-    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables", "sessions", "minisessions", "portfolio", "print_orders", "installations", "fittings", "garment_sales"],
+    "inventory", "reservations", "availability", "deliveries", "returns", "maintenance", "team", "venues", "venue_rates", "bookings", "venue_calendar", "menus", "orders", "ingredients", "tastings", "deliverables", "sessions", "minisessions", "portfolio", "print_orders", "installations", "fittings", "garment_sales", "website"],
 };
 
 export function moduleMeta(key: string, kind?: string): ModuleMeta {
@@ -107,7 +108,7 @@ export const featureReady = (key: string, kind?: string) => !!FEATURE_AVAILABLE[
 export const NAV_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Operación", keys: ["bookings", "venue_calendar", "reservations", "deliveries", "returns", "availability", "events", "calendar", "tasks", "schedule", "guests", "seating", "invitations", "installations", "fittings", "orders", "tastings", "sessions", "minisessions", "deliverables", "print_orders", "shifts", "menus"] },
   { title: "Espacios", keys: ["venues", "venue_rates"] },
-  { title: "Ventas", keys: ["customers", "garment_sales", "catalog", "packages", "quotes", "contracts", "portfolio"] },
+  { title: "Ventas", keys: ["website", "customers", "garment_sales", "catalog", "packages", "quotes", "contracts", "portfolio"] },
   { title: "Inventario", keys: ["inventory", "maintenance", "ingredients"] },
   { title: "Administración", keys: ["finance", "suppliers", "workforce", "reports", "team", "budget"] },
 ];

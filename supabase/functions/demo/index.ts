@@ -8,7 +8,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
 const EMAIL_DOMAIN = "cuentas.eventos360.invalid";
-const BUCKETS = ["event-media", "galleries", "workspace-files"];
+const BUCKETS = ["event-media", "galleries", "workspace-files", "site-media", "invitation-music"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
