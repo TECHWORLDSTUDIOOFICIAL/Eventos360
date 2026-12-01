@@ -6,7 +6,7 @@ import {
 import { loadTemplateFonts } from "@/lib/invitationTemplates";
 import { formatMoney } from "@/lib/format";
 import {
-  EVENT_TYPES, TAX_LABEL, cartTotals, discountLabel, finalPrice, hasDiscount, imageUrl, normalizeContent, sectionVisible, siteTemplate, sitePalette,
+  EVENT_TYPES, TAX_LABEL, formatPhone, cartTotals, discountLabel, finalPrice, hasDiscount, imageUrl, normalizeContent, sectionVisible, siteTemplate, sitePalette,
   whatsappDigits, whatsappLink, whatsappMessage, type CartLine, type PublicSiteData, type QuoteForm, type SectionKey, type SiteContent, type SiteItem,
   type SitePalette, type SiteTemplate,
 } from "@/lib/sites";
@@ -476,8 +476,8 @@ function Contact({ ctx, phone, onQuote }: { ctx: Ctx; phone: string | null; onQu
       <div className="mx-auto max-w-5xl">
         <SectionHead ctx={ctx} eyebrow="Contacto" title={k.title} text={k.text} />
         <div className="grid gap-3 @xl:grid-cols-2">
-          {whatsappDigits(phone).length >= 8 && card(<MessageCircle className="size-5" />, "WhatsApp", phone, whatsappLink(phone, `¡Hola, ${data.business.name}! Vi su página web y quiero más información.`) ?? undefined)}
-          {tel && card(<Phone className="size-5" />, "Teléfono", tel, `tel:${tel.replace(/[^\d+]/g, "")}`)}
+          {whatsappDigits(phone).length >= 8 && card(<MessageCircle className="size-5" />, "WhatsApp", formatPhone(phone), whatsappLink(phone, `¡Hola, ${data.business.name}! Vi su página web y quiero más información.`) ?? undefined)}
+          {tel && card(<Phone className="size-5" />, "Teléfono", formatPhone(tel), `tel:${tel.replace(/[^\d+]/g, "")}`)}
           {k.email.trim() && card(<Mail className="size-5" />, "Correo", k.email, `mailto:${k.email.trim()}`)}
           {k.address.trim() && card(<MapPin className="size-5" />, "Dirección", k.address, map || undefined)}
           {k.hours.trim() && card(<Clock className="size-5" />, "Horario", <span className="whitespace-pre-line">{k.hours}</span>)}

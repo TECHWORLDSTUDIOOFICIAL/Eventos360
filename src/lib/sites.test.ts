@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cartTotals, defaultContent, finalPrice, hasDiscount, newItem, normalizeContent, sectionVisible, slugify, whatsappMessage, type SiteBusiness } from "./sites";
+import { formatPhone, cartTotals, defaultContent, finalPrice, hasDiscount, newItem, normalizeContent, sectionVisible, slugify, whatsappMessage, type SiteBusiness } from "./sites";
 
 const biz: SiteBusiness = { name: "Aurora", phone: "88881234", email: null, address: null, logo_path: null, currency: "NIO", tax_rate: 15, locale: "es-NI" };
 
@@ -45,5 +45,13 @@ describe("direcciones y secciones", () => {
     c.promo = { enabled: true, title: "Promo", text: "", ends_on: "2026-12-24" };
     expect(sectionVisible(c, "promo", "2026-12-24")).toBe(true);
     expect(sectionVisible(c, "promo", "2026-12-25")).toBe(false);
+  });
+});
+
+describe("teléfonos", () => {
+  it("se muestran legibles", () => {
+    expect(formatPhone("50581294177")).toBe("+505 8129 4177");
+    expect(formatPhone("88881234")).toBe("8888 1234");
+    expect(formatPhone("+506 7000 1111")).toBe("+506 7000 1111");
   });
 });

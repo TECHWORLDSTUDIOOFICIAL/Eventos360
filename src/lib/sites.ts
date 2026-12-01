@@ -189,6 +189,14 @@ export const whatsappDigits = (phone: string | null | undefined) => {
   const d = (phone ?? "").replace(/\D/g, "");
   return d.length === 8 ? `505${d}` : d;
 };
+/** Número legible: "50581294177" → "+505 8129 4177"; "88881234" → "8888 1234". */
+export function formatPhone(phone: string | null | undefined) {
+  const raw = (phone ?? "").trim();
+  const d = raw.replace(/\D/g, "");
+  if (d.length === 8) return `${d.slice(0, 4)} ${d.slice(4)}`;
+  if (d.length === 11 && d.startsWith("505")) return `+505 ${d.slice(3, 7)} ${d.slice(7)}`;
+  return raw;
+}
 export const whatsappLink = (phone: string | null | undefined, text: string) => {
   const n = whatsappDigits(phone);
   return n.length >= 8 ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
