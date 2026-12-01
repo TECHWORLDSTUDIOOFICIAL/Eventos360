@@ -11,7 +11,7 @@ import { formatMoney } from "@/lib/format";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
 import {
   SECTION_LABELS, SITE_BUCKET, SITE_TEMPLATES, SLUG_RE, TAX_LABEL, defaultContent, finalPrice, hasDiscount, imageUrl, newItem, normalizeContent,
-  sectionVisible, siteTemplate, sitePalette, siteUrl, slugify, uid, type DiscountType, type PublicSiteData, type SectionKey, type SiteBusiness,
+  sectionVisible, seasonalNow, siteTemplate, sitePalette, siteUrl, slugify, uid, type SiteTemplate, type DiscountType, type PublicSiteData, type SectionKey, type SiteBusiness,
   type SiteContent, type SiteItem, type TaxMode,
 } from "@/lib/sites";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
@@ -45,7 +45,7 @@ export default function SiteEditorPage() {
 function Setup({ business }: { business: SiteBusiness }) {
   const { ws, readOnly } = useWorkspace();
   const qc = useQueryClient();
-  const [template, setTemplate] = useState(SITE_TEMPLATES[0]!.key);
+  const [template, setTemplate] = useState((seasonalNow()[0] ?? SITE_TEMPLATES[0]!).key);
   const [slug, setSlug] = useState(() => slugify(business.name) || "mi-negocio");
   const avail = useSlugAvailable(slug, ws.id);
   const [busy, setBusy] = useState(false);
@@ -62,16 +62,23 @@ function Setup({ business }: { business: SiteBusiness }) {
       <PageHeader title="Mi página web" description="Una página con el nombre de tu negocio para mostrar tus servicios, precios y promociones. Tus clientes eligen lo que quieren y te escriben por WhatsApp." />
       <Card>
         <CardHeader title="1. Elige un diseño" description="Puedes cambiarlo cuando quieras sin perder lo que escribas." />
-        <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-4">
-          {SITE_TEMPLATES.map((t) => (
-            <button key={t.key} type="button" onClick={() => setTemplate(t.key)} aria-pressed={template === t.key}
-              className={cx("overflow-hidden rounded-2xl border-2 bg-card text-left transition", template === t.key ? "border-[var(--accent)]" : "border-line hover:border-ink/30")}>
-              <TemplateThumb template={t.key} business={business} />
-              <div className="border-t border-line px-3 py-2.5">
-                <div className="flex items-center gap-2 text-sm font-semibold">{t.name}{t.seasonal && <Badge tone="danger">Navidad</Badge>}</div>
-                <div className="mt-0.5 line-clamp-2 text-xs text-muted">{t.description}</div>
+        <div className="space-y-6 px-5 pb-5">
+          {templateGroups().map((g) => (
+            <div key={g.title}>
+              <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted">{g.title}</div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {g.list.map((t) => (
+                  <button key={t.key} type="button" onClick={() => setTemplate(t.key)} aria-pressed={template === t.key}
+                    className={cx("overflow-hidden rounded-2xl border-2 bg-card text-left transition", template === t.key ? "border-[var(--accent)]" : "border-line hover:border-ink/30")}>
+                    <TemplateThumb template={t.key} business={business} />
+                    <div className="border-t border-line px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{t.name}{t.season && <Badge tone="info">{t.season}</Badge>}</div>
+                      <div className="mt-0.5 line-clamp-2 text-xs text-muted">{t.description}</div>
+                    </div>
+                  </button>
+                ))}
               </div>
-            </button>
+            </div>
           ))}
         </div>
       </Card>
@@ -180,9 +187,11 @@ function Editor({ row, business }: { row: SiteRow; business: SiteBusiness }) {
           <a href={url} target="_blank" rel="noreferrer" className="min-w-0 truncate font-semibold text-[var(--accent)] underline-offset-2 hover:underline">{url.replace(/^https?:\/\//, "")}</a>
           <Button size="sm" variant="ghost" icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} onClick={() => { void navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }); }}>{copied ? "Copiado" : "Copiar"}</Button>
           <a href={`https://wa.me/?text=${encodeURIComponent(`Conoce nuestros servicios y precios: ${url}`)}`} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost">Compartir por WhatsApp</Button></a>
+          <span className="w-full text-xs text-muted">Los cambios se ven al instante en tu página. La tarjeta que aparece al compartir el enlace (título, texto y foto de portada) se actualiza en unos 30 minutos.</span>
         </div>
       )}
       {msg && <div className="mb-4"><Alert tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Alert></div>}
+      <StatsCard wsId={ws.id} published={row.is_published} />
 
       <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 lg:hidden">
         {(["edit", "preview"] as const).map((k) => <button key={k} type="button" onClick={() => setMobileTab(k)} className={cx("rounded-lg py-2 text-sm font-semibold", mobileTab === k ? "bg-ink text-paper" : "text-muted")}>{k === "edit" ? "Editar" : "Vista previa"}</button>)}
@@ -192,15 +201,20 @@ function Editor({ row, business }: { row: SiteRow; business: SiteBusiness }) {
         <div className={cx("min-w-0 space-y-4 pb-24", mobileTab === "preview" && "hidden lg:block")}>
           <fieldset disabled={readOnly} className="min-w-0 space-y-4">
             <Panel title="Diseño" defaultOpen>
-              <div className="grid grid-cols-2 gap-2">
-                {SITE_TEMPLATES.map((x) => (
-                  <button key={x.key} type="button" onClick={() => { setTemplate(x.key); setPalette(null); setDirty(true); }}
-                    className={cx("rounded-xl border px-3 py-2.5 text-left text-sm", template === x.key ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-line bg-card")}>
-                    <span className="block font-semibold">{x.name}</span>
-                    <span className="mt-1 flex gap-1">{x.palettes[0] && [x.palettes[0].heroBg, x.palettes[0].accent, x.palettes[0].accent2].map((c) => <span key={c} className="size-3.5 rounded-full border border-black/10" style={{ background: c }} />)}</span>
-                  </button>
-                ))}
-              </div>
+              {templateGroups().map((g) => (
+                <div key={g.title}>
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">{g.title}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {g.list.map((x) => (
+                      <button key={x.key} type="button" onClick={() => { setTemplate(x.key); setPalette(null); setDirty(true); }}
+                        className={cx("rounded-xl border px-3 py-2.5 text-left text-sm", template === x.key ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-line bg-card")}>
+                        <span className="block truncate font-semibold">{x.name}</span>
+                        <span className="mt-1 flex gap-1">{x.palettes[0] && [x.palettes[0].heroBg, x.palettes[0].accent, x.palettes[0].accent2].map((c) => <span key={c} className="size-3.5 rounded-full border border-black/10" style={{ background: c }} />)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
               <div className="mt-4 text-sm font-medium">Colores</div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {t.palettes.map((pl) => {
@@ -279,6 +293,51 @@ async function cleanupPhotos(wsId: string, content: SiteContent) {
   const orphan = (data ?? []).map((o) => `${wsId}/${o.name}`).filter((p) => !used.has(p));
   if (orphan.length) await supabase.storage.from(SITE_BUCKET).remove(orphan);
 }
+
+/** Plantillas agrupadas: primero las de temporada que conviene usar este mes. */
+function templateGroups(): { title: string; list: SiteTemplate[] }[] {
+  const now = seasonalNow();
+  const nowKeys = new Set(now.map((t) => t.key));
+  return [
+    { title: "De temporada ahora", list: now },
+    { title: "Generales (todo el año)", list: SITE_TEMPLATES.filter((t) => !t.season) },
+    { title: "Otras temporadas", list: SITE_TEMPLATES.filter((t) => t.season && !nowKeys.has(t.key)) },
+  ].filter((g) => g.list.length);
+}
+
+// ------------------------------------------------------------------ visitas
+function StatsCard({ wsId, published }: { wsId: string; published: boolean }) {
+  const { region } = useWorkspace();
+  const { data } = useQuery({
+    queryKey: ["site-stats", wsId],
+    queryFn: async () => unwrap<{ day: string; views: number; whatsapp: number }[]>(
+      await supabase.from("site_stats").select("day, views, whatsapp").eq("workspace_id", wsId).gte("day", isoDay(-29, region.timezone)).order("day")),
+    refetchInterval: 60_000,
+  });
+  const rows = data ?? [];
+  const days = Array.from({ length: 30 }, (_, i) => isoDay(i - 29, region.timezone));
+  const by = new Map(rows.map((r) => [r.day, r]));
+  const sum = (from: number, k: "views" | "whatsapp") => days.slice(from).reduce((a, d) => a + (by.get(d)?.[k] ?? 0), 0);
+  const max = Math.max(1, ...days.map((d) => by.get(d)?.views ?? 0));
+  if (!published && !rows.length) return null;
+  const stat = (label: string, v: number) => <div className="min-w-0"><div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</div><div className="text-2xl font-semibold tabular-nums">{v}</div></div>;
+  return (
+    <div className="mb-4 grid gap-4 rounded-2xl border border-line bg-card px-5 py-4 sm:grid-cols-[auto_1fr] sm:items-center">
+      <div className="grid grid-cols-4 gap-5 sm:gap-7">
+        {stat("Visitas hoy", sum(29, "views"))}{stat("7 días", sum(23, "views"))}{stat("30 días", sum(0, "views"))}
+        <div className="min-w-0"><div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Pedidos WhatsApp</div><div className="text-2xl font-semibold tabular-nums text-ok">{sum(0, "whatsapp")}</div></div>
+      </div>
+      <div className="flex h-14 items-end gap-[3px]" role="img" aria-label="Visitas por día en los últimos 30 días">
+        {days.map((d) => { const v = by.get(d)?.views ?? 0; return <span key={d} title={`${d}: ${v} visitas`} className="flex-1 rounded-t bg-[var(--accent)]" style={{ height: `${Math.max(4, (v / max) * 100)}%`, opacity: v ? 0.85 : 0.15 }} />; })}
+      </div>
+      <p className="text-xs text-muted sm:col-span-2">Se cuenta una visita por persona cada vez que abre tu página, y un pedido cada vez que alguien toca «Enviar por WhatsApp». No se guarda ningún dato de tus visitantes.</p>
+    </div>
+  );
+}
+const isoDay = (offset: number, tz: string) => {
+  const d = new Date(Date.now() + offset * 864e5);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+};
 
 // ------------------------------------------------------------------ vista previa
 function PreviewFrame({ device, data }: { device: "phone" | "desktop"; data: PublicSiteData }) {

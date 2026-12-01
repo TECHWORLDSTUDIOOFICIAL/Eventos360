@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { PublicSiteData } from "@/lib/sites";
-import { SiteRenderer } from "@/components/site/SiteRenderer";
+import { SiteRenderer, trackSite } from "@/components/site/SiteRenderer";
 import { Logo } from "@/components/Logo";
 import { Spinner } from "@/components/ui";
 
@@ -19,6 +19,7 @@ export default function PublicSite() {
     },
     staleTime: 60_000,
   });
+  useEffect(() => { if (data) trackSite(slug.toLowerCase(), "view"); }, [data, slug]);
   useEffect(() => {
     if (!data) return;
     const name = data.content?.hero?.title || data.business.name;
@@ -41,5 +42,5 @@ export default function PublicSite() {
       </div>
     );
   }
-  return <SiteRenderer data={data} />;
+  return <SiteRenderer data={data} slug={slug.toLowerCase()} />;
 }

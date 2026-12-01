@@ -59,17 +59,16 @@ export function newItem(): SiteItem {
 
 /** Contenido inicial: solo datos reales del negocio y textos neutros para editar. Lo vacío no se muestra. */
 export function defaultContent(b: { name: string; phone: string | null; email: string | null; address: string | null }, template: string): SiteContent {
-  const xmas = template.startsWith("navidad");
+  const t = SITE_TEMPLATES.find((x) => x.key === template);
   return {
     order: [...DEFAULT_ORDER],
     hero: {
       title: b.name,
-      tagline: xmas ? "Celebra esta Navidad con nosotros" : "Hacemos realidad tu evento",
-      text: xmas ? "Reserva con tiempo tu fecha de diciembre. Te ayudamos a que tu celebración sea inolvidable."
-        : "Cuéntanos qué necesitas y te enviamos tu cotización por WhatsApp.",
+      tagline: t?.tagline ?? "Hacemos realidad tu evento",
+      text: t?.text ?? "Cuéntanos qué necesitas y te enviamos tu cotización por WhatsApp.",
       image: null, cta: "Cotizar por WhatsApp",
     },
-    promo: { enabled: false, title: xmas ? "Promoción navideña" : "Promoción", text: "", ends_on: null },
+    promo: { enabled: false, title: t?.season ? `Promoción de ${t.season.toLowerCase()}` : "Promoción", text: "", ends_on: null },
     about: { enabled: true, title: "Quiénes somos", text: "", image: null, highlights: [] },
     items: { enabled: true, title: "Servicios y productos", text: "Elige lo que te interesa y envíanos tu solicitud por WhatsApp.", list: [] },
     gallery: { enabled: true, title: "Nuestros trabajos", text: "", images: [] },
@@ -210,7 +209,7 @@ export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 export const siteUrl = (slug: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, "")}/${slug}`;
 
 // ------------------------------------------------------------------ plantillas
-export type SiteLayout = "pine" | "frost" | "frame" | "bold";
+export type SiteLayout = "pine" | "frost" | "frame" | "bold" | "floral" | "corporate" | "confetti" | "sparkle" | "hearts" | "ribbon" | "cap";
 export interface SitePalette {
   key: string; label: string;
   bg: string; surface: string; ink: string; soft: string; line: string;
@@ -222,11 +221,16 @@ export interface SitePalette {
 export interface SiteTemplate {
   key: string; name: string; description: string; seasonal?: boolean; layout: SiteLayout;
   titleFont: string; bodyFont: string; scriptFont?: string; palettes: SitePalette[];
+  /** Temporada (para agrupar y recomendar): nombre y meses en que conviene (1-12). */
+  season?: string; months?: number[];
+  /** Textos de ejemplo de la portada al crear la página con esta plantilla. */
+  tagline?: string; text?: string;
 }
 
 export const SITE_TEMPLATES: SiteTemplate[] = [
   {
-    key: "navidad_clasica", name: "Navidad clásica", seasonal: true, layout: "pine",
+    key: "navidad_clasica", name: "Navidad clásica", seasonal: true, layout: "pine", season: "Navidad", months: [11, 12],
+    tagline: "Celebra esta Navidad con nosotros", text: "Reserva con tiempo tu fecha de diciembre. Te ayudamos a que tu celebración sea inolvidable.",
     description: "Ramas de pino, esferas y estrellas doradas con nieve suave. Cálida y festiva.",
     titleFont: "Playfair Display", bodyFont: "Jost", scriptFont: "Great Vibes",
     palettes: [
@@ -239,7 +243,8 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
     ],
   },
   {
-    key: "navidad_invierno", name: "Invierno elegante", seasonal: true, layout: "frost",
+    key: "navidad_invierno", name: "Invierno elegante", seasonal: true, layout: "frost", season: "Navidad", months: [11, 12],
+    tagline: "Celebra esta Navidad con nosotros", text: "Reserva con tiempo tu fecha de diciembre. Te ayudamos a que tu celebración sea inolvidable.",
     description: "Copos de nieve finos en blanco, plata y azul noche. Sobria y sofisticada.",
     titleFont: "Cormorant Garamond", bodyFont: "Jost",
     palettes: [
@@ -279,6 +284,117 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
         accent: "#6d3fd6", accentInk: "#ffffff", accent2: "#e3d8fb", heroBg: "#1a1033", heroInk: "#ffffff", heroSoft: "#bfb3dd" },
     ],
   },
+  // ---------------------------------------------------------------- generales
+  {
+    key: "floral", name: "Jardín floral", layout: "floral",
+    description: "Flores en acuarela y letra caligráfica. Para decoración, bodas y quince años.",
+    titleFont: "Playfair Display", bodyFont: "Jost", scriptFont: "Parisienne", tagline: "Detalles que enamoran",
+    palettes: [
+      { key: "rosa", label: "Rosa", bg: "#fffaf8", surface: "#ffffff", ink: "#3a2a2b", soft: "#7c686a", line: "#f0e1de",
+        accent: "#c0697a", accentInk: "#ffffff", accent2: "#f2bcc4", heroBg: "#fdf1ee", heroInk: "#3a2a2b", heroSoft: "#7c686a", extra: "#8fae8b" },
+      { key: "lavanda", label: "Lavanda", bg: "#fcfbff", surface: "#ffffff", ink: "#2f2a3b", soft: "#736c80", line: "#e9e4f2",
+        accent: "#8a6fb3", accentInk: "#ffffff", accent2: "#d4c4ee", heroBg: "#f4f0fb", heroInk: "#2f2a3b", heroSoft: "#736c80", extra: "#9bb39a" },
+      { key: "salvia", label: "Salvia", bg: "#fbfcf9", surface: "#ffffff", ink: "#27302a", soft: "#69756c", line: "#e2e9e0",
+        accent: "#5f8466", accentInk: "#ffffff", accent2: "#f3d6c4", heroBg: "#eff4ec", heroInk: "#27302a", heroSoft: "#69756c", extra: "#7f9e84" },
+    ],
+  },
+  {
+    key: "corporativa", name: "Corporativa", layout: "corporate",
+    description: "Sobria y ordenada, con líneas finas. Para alquiler, sonido, producción y eventos de empresa.",
+    titleFont: "Jost", bodyFont: "Jost", tagline: "Soluciones para eventos de empresa",
+    palettes: [
+      { key: "ejecutivo", label: "Azul ejecutivo", bg: "#f7f9fc", surface: "#ffffff", ink: "#0f1b2d", soft: "#5a6678", line: "#e0e6ef",
+        accent: "#1f5eff", accentInk: "#ffffff", accent2: "#9db6ff", heroBg: "#0b1526", heroInk: "#ffffff", heroSoft: "#a6b3c8" },
+      { key: "grafito", label: "Grafito y oro", bg: "#f8f7f5", surface: "#ffffff", ink: "#18181b", soft: "#62626b", line: "#e6e4e0",
+        accent: "#c39a4b", accentInk: "#141414", accent2: "#e2c78f", heroBg: "#18181b", heroInk: "#fafafa", heroSoft: "#b4b4bb" },
+      { key: "petroleo", label: "Verde petróleo", bg: "#f5f9f9", surface: "#ffffff", ink: "#0e2224", soft: "#566a6c", line: "#dbe7e7",
+        accent: "#0f7c80", accentInk: "#ffffff", accent2: "#8fd0d1", heroBg: "#0b2426", heroInk: "#f2fbfb", heroSoft: "#9fc2c3" },
+    ],
+  },
+  {
+    key: "fiesta", name: "Fiesta", layout: "confetti",
+    description: "Confeti y colores alegres. Para cumpleaños, fiestas infantiles, piñatas y animación.",
+    titleFont: "Fredoka", bodyFont: "Jost", tagline: "¡Que empiece la fiesta!",
+    palettes: [
+      { key: "arcoiris", label: "Arcoíris", bg: "#fffdf7", surface: "#ffffff", ink: "#1d1a2e", soft: "#615c76", line: "#efe9dc",
+        accent: "#ff4f8b", accentInk: "#ffffff", accent2: "#ffc93c", heroBg: "#fff4dc", heroInk: "#1d1a2e", heroSoft: "#615c76", extra: "#3db8ff" },
+      { key: "rosa_lila", label: "Rosa y lila", bg: "#fffafd", surface: "#ffffff", ink: "#2b1830", soft: "#755f7b", line: "#f1e2ef",
+        accent: "#d63fa0", accentInk: "#ffffff", accent2: "#b79cff", heroBg: "#fbe8f5", heroInk: "#2b1830", heroSoft: "#755f7b", extra: "#ffb3d9" },
+      { key: "azul_sol", label: "Azul y sol", bg: "#f8fbff", surface: "#ffffff", ink: "#10233f", soft: "#566882", line: "#dfe8f4",
+        accent: "#1e78ff", accentInk: "#ffffff", accent2: "#ffcf33", heroBg: "#e3efff", heroInk: "#10233f", heroSoft: "#566882", extra: "#ff7a45" },
+    ],
+  },
+  // ---------------------------------------------------------------- temporadas
+  {
+    key: "ano_nuevo", name: "Año Nuevo", seasonal: true, layout: "sparkle", season: "Año Nuevo", months: [12, 1],
+    description: "Fuegos artificiales y destellos dorados sobre negro. Para fiestas de fin de año.",
+    titleFont: "Cinzel", bodyFont: "Jost", scriptFont: "Great Vibes", tagline: "Recibe el año nuevo a lo grande",
+    text: "Fiestas de fin de año para empresas, familias y amigos. Reserva tu fecha.",
+    palettes: [
+      { key: "negro_oro", label: "Negro y oro", bg: "#0e0d0c", surface: "#171513", ink: "#f6eedd", soft: "#b9ae98", line: "#2c2823",
+        accent: "#d8b062", accentInk: "#121212", accent2: "#f0d28c", heroBg: "#070707", heroInk: "#fbf3df", heroSoft: "#c8bb9e" },
+      { key: "medianoche", label: "Medianoche y plata", bg: "#0b1020", surface: "#121a30", ink: "#eef2fb", soft: "#a9b3cb", line: "#232d48",
+        accent: "#c8d2e8", accentInk: "#0b1020", accent2: "#e6ecf9", heroBg: "#060a16", heroInk: "#f4f7ff", heroSoft: "#a9b3cb" },
+      { key: "champana", label: "Burdeos y champaña", bg: "#fbf7f1", surface: "#ffffff", ink: "#2a1418", soft: "#735d60", line: "#ecdfd4",
+        accent: "#7a1f2e", accentInk: "#ffffff", accent2: "#d9b97c", heroBg: "#2a0c13", heroInk: "#fbeedd", heroSoft: "#d6bfa6" },
+    ],
+  },
+  {
+    key: "amor", name: "San Valentín", seasonal: true, layout: "hearts", season: "San Valentín", months: [1, 2],
+    description: "Corazones suaves y tonos románticos. Para cenas, pedidas de mano y detalles de febrero.",
+    titleFont: "Playfair Display", bodyFont: "Jost", scriptFont: "Parisienne", tagline: "Celebra el amor",
+    text: "Cenas románticas, pedidas de mano y detalles especiales. Reserva tu fecha de febrero.",
+    palettes: [
+      { key: "rojo", label: "Rojo pasión", bg: "#fff8f8", surface: "#ffffff", ink: "#2e1416", soft: "#7a5e61", line: "#f2dede",
+        accent: "#c81d3a", accentInk: "#ffffff", accent2: "#f6a7b4", heroBg: "#7d0f22", heroInk: "#fff3f4", heroSoft: "#f4c4cb" },
+      { key: "rosa", label: "Rosa", bg: "#fffafb", surface: "#ffffff", ink: "#341b24", soft: "#7d6470", line: "#f3e2e8",
+        accent: "#d9467a", accentInk: "#ffffff", accent2: "#f8c4d5", heroBg: "#fde7ee", heroInk: "#341b24", heroSoft: "#7d6470" },
+      { key: "vino", label: "Vino", bg: "#fbf7f7", surface: "#ffffff", ink: "#2b1218", soft: "#765c62", line: "#ecdcdf",
+        accent: "#8c1d3c", accentInk: "#ffffff", accent2: "#e3a5b6", heroBg: "#3a0d1a", heroInk: "#fceef1", heroSoft: "#dcb3be" },
+    ],
+  },
+  {
+    key: "mama", name: "Día de las Madres", seasonal: true, layout: "floral", season: "Día de las Madres", months: [4, 5],
+    description: "Flores delicadas para celebrar a mamá. Desayunos, arreglos, cenas y regalos.",
+    titleFont: "Playfair Display", bodyFont: "Jost", scriptFont: "Great Vibes", tagline: "Para mamá, con amor",
+    text: "Desayunos sorpresa, arreglos, cenas y regalos para celebrar a mamá. Haz tu pedido con tiempo.",
+    palettes: [
+      { key: "empolvado", label: "Rosa empolvado", bg: "#fffafa", surface: "#ffffff", ink: "#3b2a2c", soft: "#7c6a6c", line: "#f1e3e2",
+        accent: "#b55d72", accentInk: "#ffffff", accent2: "#f4c7cf", heroBg: "#fbeef0", heroInk: "#3b2a2c", heroSoft: "#7c6a6c", extra: "#97ae8f" },
+      { key: "coral", label: "Coral", bg: "#fffaf7", surface: "#ffffff", ink: "#3a261f", soft: "#7f685e", line: "#f2e3db",
+        accent: "#d7654a", accentInk: "#ffffff", accent2: "#f8c5b3", heroBg: "#fdeee7", heroInk: "#3a261f", heroSoft: "#7f685e", extra: "#a3b48c" },
+      { key: "lila", label: "Lila", bg: "#fdfaff", surface: "#ffffff", ink: "#33293a", soft: "#76697d", line: "#ece3f1",
+        accent: "#9a68ad", accentInk: "#ffffff", accent2: "#dcc4e6", heroBg: "#f4ecf8", heroInk: "#33293a", heroSoft: "#76697d", extra: "#93a796" },
+    ],
+  },
+  {
+    key: "patrias", name: "Fiestas patrias", seasonal: true, layout: "ribbon", season: "Fiestas patrias", months: [8, 9],
+    description: "Franjas azul y blanco con estrellas. Para actos, desfiles y celebraciones de septiembre.",
+    titleFont: "Jost", bodyFont: "Jost", tagline: "Celebremos nuestras fiestas patrias",
+    text: "Decoración, mobiliario y todo lo que necesitas para los actos y celebraciones de septiembre.",
+    palettes: [
+      { key: "azul_blanco", label: "Azul y blanco", bg: "#f7faff", surface: "#ffffff", ink: "#0d1f3c", soft: "#56657d", line: "#dfe7f3",
+        accent: "#0067c6", accentInk: "#ffffff", accent2: "#7fb6ea", heroBg: "#ffffff", heroInk: "#0d1f3c", heroSoft: "#56657d", extra: "#0067c6" },
+      { key: "marino", label: "Azul marino", bg: "#f6f8fc", surface: "#ffffff", ink: "#0c1730", soft: "#55617a", line: "#dee4ef",
+        accent: "#13306b", accentInk: "#ffffff", accent2: "#8aa6dc", heroBg: "#0c1f47", heroInk: "#ffffff", heroSoft: "#a8b8db", extra: "#2a63c9" },
+    ],
+  },
+  {
+    key: "graduacion", name: "Graduaciones", seasonal: true, layout: "cap", season: "Graduaciones", months: [11, 12, 1],
+    description: "Birretes y estrellas en azul y dorado. Para fiestas de graduación y promociones.",
+    titleFont: "Playfair Display", bodyFont: "Jost", scriptFont: "Great Vibes", tagline: "¡Felicidades, graduados!",
+    text: "Fiestas de graduación, cenas de promoción y fotos de recuerdo. Reserva la fecha de tu promoción.",
+    palettes: [
+      { key: "azul_oro", label: "Azul y oro", bg: "#f7f8fc", surface: "#ffffff", ink: "#111a33", soft: "#59617a", line: "#e0e4ef",
+        accent: "#1a2a5e", accentInk: "#ffffff", accent2: "#d2a94e", heroBg: "#101b3f", heroInk: "#fbf6e8", heroSoft: "#c9c2ab" },
+      { key: "negro_oro", label: "Negro y oro", bg: "#f9f8f6", surface: "#ffffff", ink: "#161514", soft: "#615d58", line: "#e7e3dd",
+        accent: "#161514", accentInk: "#ffffff", accent2: "#cfa449", heroBg: "#121110", heroInk: "#fbf3df", heroSoft: "#c2b597" },
+      { key: "vino_oro", label: "Vino y oro", bg: "#fbf7f7", surface: "#ffffff", ink: "#2a1218", soft: "#765c62", line: "#ecdcdf",
+        accent: "#6e1a2c", accentInk: "#ffffff", accent2: "#d4ad5a", heroBg: "#3a0e19", heroInk: "#fcf1e2", heroSoft: "#d9bfa8" },
+    ],
+  },
 ];
 export const siteTemplate = (key: string | null | undefined) => SITE_TEMPLATES.find((t) => t.key === key) ?? SITE_TEMPLATES[0]!;
+/** Plantillas de temporada que conviene usar este mes. */
+export const seasonalNow = (month = new Date().getMonth() + 1) => SITE_TEMPLATES.filter((t) => t.months?.includes(month));
 export const sitePalette = (t: SiteTemplate, key: string | null | undefined) => t.palettes.find((p) => p.key === key) ?? t.palettes[0]!;

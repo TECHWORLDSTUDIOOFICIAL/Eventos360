@@ -45,6 +45,7 @@ const GOOGLE: Record<string, string> = {
   "Lora": "Lora:ital,wght@0,400;0,500;0,600;1,400",
   "Jost": "Jost:wght@300;400;500;600",
   "Cinzel": "Cinzel:wght@400;500;600",
+  "Fredoka": "Fredoka:wght@400;500;600;700",
 };
 const loaded = new Set<string>();
 /** Carga (una sola vez) las letras que necesita una plantilla. */

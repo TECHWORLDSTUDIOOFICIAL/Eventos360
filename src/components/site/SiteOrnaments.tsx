@@ -131,3 +131,83 @@ export const SITE_KEYFRAMES = `
 @keyframes e360-sheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .e360-flake, .e360-sway, .e360-twinkle { animation: none !important; } .e360-flake { display: none; } }
 `;
+
+// ------------------------------------------------------------------ otras temporadas y estilos
+const rnd = (i: number, n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+/** Confeti de colores (fiestas y cumpleaños). */
+export function Confetti({ colors, count = 46, className }: { colors: string[]; count?: number; className?: string }) {
+  return (
+    <svg className={`pointer-events-none absolute inset-0 size-full ${className ?? ""}`} aria-hidden preserveAspectRatio="none" viewBox="0 0 1000 600">
+      {Array.from({ length: count }, (_, i) => {
+        const x = rnd(i, 1) * 1000, y = rnd(i, 2) * 600, c = colors[i % colors.length], r = rnd(i, 3) * 360, k = i % 4;
+        return <g key={i} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${r.toFixed(0)})`} opacity={0.55 + rnd(i, 4) * 0.4}>
+          {k === 0 ? <rect x="-7" y="-3" width="14" height="6" rx="1.5" fill={c} /> : k === 1 ? <circle r="4.5" fill={c} />
+            : k === 2 ? <path d="M-10 0 q5 -8 10 0 t10 0" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" /> : <path d="M0 -6 L6 5 L-6 5 Z" fill={c} />}
+        </g>;
+      })}
+    </svg>
+  );
+}
+
+/** Fuegos artificiales (Año Nuevo). */
+export function Firework({ color, size = 160, className, style }: { color: string; size?: number; className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="-100 -100 200 200" width={size} height={size} aria-hidden className={className} style={style}>
+      <g stroke={color} strokeLinecap="round">
+        {Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2; const r1 = 22 + (i % 2) * 8, r2 = 70 + (i % 3) * 12;
+          return <line key={i} x1={Math.cos(a) * r1} y1={Math.sin(a) * r1} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} strokeWidth={i % 2 ? 1.4 : 2.2} opacity={i % 2 ? .6 : .95} />; })}
+      </g>
+      {Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2 + .17; const r = 84 + (i % 3) * 8; return <circle key={i} cx={Math.cos(a) * r} cy={Math.sin(a) * r} r={i % 3 ? 2 : 3} fill={color} />; })}
+    </svg>
+  );
+}
+
+/** Destello de cuatro puntas. */
+export function Sparkle({ color, size = 22, className, style }: { color: string; size?: number; className?: string; style?: React.CSSProperties }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className={className} style={style}><path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill={color} /></svg>;
+}
+
+/** Corazón (relleno o contorno). */
+export function Heart({ color, size = 28, outline, className, style }: { color: string; size?: number; outline?: boolean; className?: string; style?: React.CSSProperties }) {
+  const d = "M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.3 1.8-2.1 3.3-3.3 5.4-3.3 3.6 0 5.7 3.8 4.2 7.2C19.5 16.4 12 21 12 21z";
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className={className} style={style}><path d={d} fill={outline ? "none" : color} stroke={color} strokeWidth={outline ? 1.4 : 0} strokeLinejoin="round" /></svg>;
+}
+
+/** Birrete de graduación. */
+export function GradCap({ color, tassel, size = 64, className, style }: { color: string; tassel: string; size?: number; className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="0 0 100 80" width={size} height={(size * 80) / 100} aria-hidden className={className} style={style}>
+      <path d="M50 8 L96 28 L50 48 L4 28 Z" fill={color} />
+      <path d="M24 38 V56 C24 64 76 64 76 56 V38 L50 50 Z" fill={color} opacity=".88" />
+      <path d="M50 28 L84 40 V62" fill="none" stroke={tassel} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M80 62 h8 l-2 12 h-4 Z" fill={tassel} />
+      <circle cx="50" cy="28" r="3" fill={tassel} />
+    </svg>
+  );
+}
+
+/** Flor pequeña de cinco pétalos (divisores y adornos florales). */
+export function Blossom({ color, center, size = 22, className }: { color: string; center: string; size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden className={className}>
+      {[0, 72, 144, 216, 288].map((r) => <ellipse key={r} cx="20" cy="10" rx="7" ry="10" fill={color} opacity=".85" transform={`rotate(${r} 20 20)`} />)}
+      <circle cx="20" cy="20" r="5" fill={center} />
+    </svg>
+  );
+}
+
+/** Franjas para fiestas patrias (sin escudos ni símbolos oficiales). */
+export function Stripes({ a, b, className }: { a: string; b: string; className?: string }) {
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 ${className ?? ""}`} aria-hidden>
+      <div className="h-3" style={{ background: a }} /><div className="h-3" style={{ background: b }} /><div className="h-3" style={{ background: a }} />
+    </div>
+  );
+}
+
+export const SITE_KEYFRAMES_2 = `
+@keyframes e360-float { 0% { transform: translateY(0) rotate(-6deg); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-260px) rotate(8deg); opacity: 0; } }
+@keyframes e360-pop { 0%, 100% { transform: scale(.85); opacity: .35; } 50% { transform: scale(1.05); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .e360-float, .e360-pop { animation: none !important; } }
+`;

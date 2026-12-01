@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Cada 30 minutos: si algún negocio publicó o cambió su página web, se vuelve a
+  # publicar el sitio para actualizar la vista previa al compartir el enlace.
+  schedule:
+    - cron: "7,37 * * * *"
 
 permissions:
   contents: read
@@ -12,10 +16,30 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  # En las ejecuciones programadas, solo se despliega si cambiaron las páginas publicadas.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.cmp.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'schedule'
+      - id: cmp
+        env:
+          SITE_ORIGIN: https://${{ vars.CUSTOM_DOMAIN || 'eventos360oficial.com' }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          now=$(node scripts/prerender-sites.mjs --hash)
+          live=$(curl -fsSL "$SITE_ORIGIN/sites-index.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).hash)}catch{console.log("")}})' || true)
+          echo "Índice actual: $now · publicado: $live"
+          if [ "$now" != "error" ] && [ "$now" != "$live" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+
   build:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +55,10 @@ jobs:
         env:
           BASE_PATH: /
         run: npm run build
+      - name: Vista previa de las páginas web de los negocios
+        env:
+          SITE_ORIGIN: https://${{ vars.CUSTOM_DOMAIN || 'eventos360oficial.com' }}
+        run: node scripts/prerender-sites.mjs
       - name: Dominio propio (CNAME)
         run: echo "${{ vars.CUSTOM_DOMAIN || 'eventos360oficial.com' }}" > dist/CNAME
       - uses: actions/upload-pages-artifact@v3
