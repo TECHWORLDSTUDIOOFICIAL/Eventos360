@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Armchair, List, Map as MapIcon, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import { workspacePath } from "@/lib/modalities";
-import SeatingMapView from "./SeatingMapView";
+import { EventPlan } from "@/components/floorplan/EventPlan";
 import { supabase } from "@/lib/supabase";
 import { guestName, guestSeats, useEventTables, useGuests, useInvalidateEvent, type EventRow, type EventTable, type GuestRow } from "@/lib/events";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
@@ -17,8 +17,8 @@ export default function SeatingPage() {
 
 export function Seating({ event, events, select }: { event: EventRow; events: EventRow[]; select: (id: string) => void }) {
   const { ws, readOnly } = useWorkspace();
-  const [view, setView] = useState<"list" | "map">(() => { try { return (localStorage.getItem("e360:seating-view") as "list" | "map") || "list"; } catch { return "list"; } });
-  const changeView = (v: "list" | "map") => { setView(v); try { localStorage.setItem("e360:seating-view", v); } catch { /* opcional */ } };
+  const [view, setView] = useState<"list" | "map">(() => { try { return (localStorage.getItem("e360:seating-view2") as "list" | "map") || "map"; } catch { return "map"; } });
+  const changeView = (v: "list" | "map") => { setView(v); try { localStorage.setItem("e360:seating-view2", v); } catch { /* opcional */ } };
   const { data: tables, isLoading } = useEventTables(event.id);
   const { data: guests } = useGuests(event.id);
   const invalidate = useInvalidateEvent();
@@ -46,31 +46,29 @@ export function Seating({ event, events, select }: { event: EventRow; events: Ev
 
   return (
     <div className="animate-rise">
-      <PageHeader title="Distribución de mesas" description={`${seated} de ${needed} personas ubicadas · ${totalSeats} lugares en ${tables?.length ?? 0} mesa(s)`}
+      <PageHeader title="Planos y mesas" description={`${seated} de ${needed} personas ubicadas · ${totalSeats} lugares en ${tables?.length ?? 0} mesa(s)`}
         actions={<>
           <EventSwitcher events={events} current={event} onSelect={select} />
           <div className="inline-flex rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Vista">
-            {([["list", "Lista", List], ["map", "Mapa", MapIcon]] as const).map(([v, l, I]) => (
+            {([["map", "Plano", MapIcon], ["list", "Lista", List]] as const).map(([v, l, I]) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => changeView(v)}
                 className={cx("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold", view === v ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5")}>
                 <I className="size-4" />{l}
               </button>
             ))}
           </div>
-          {!!tables?.length && <Link to={workspacePath(ws.kind, ws.id, `imprimir/mesas?evento=${event.id}`)}><Button variant="secondary" icon={<Printer className="size-4" />}>Imprimir</Button></Link>}
-          {!readOnly && <Button variant="accent" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>Agregar mesas</Button>}
+          {view === "list" && !!tables?.length && <Link to={workspacePath(ws.kind, ws.id, `imprimir/mesas?evento=${event.id}`)}><Button variant="secondary" icon={<Printer className="size-4" />}>Imprimir</Button></Link>}
+          {view === "list" && !readOnly && <Button variant="accent" icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>Agregar mesas</Button>}
         </>} />
       {needed > totalSeats && (tables?.length ?? 0) > 0 && <div className="mb-4"><Alert tone="warn">Faltan {needed - totalSeats} lugares para todas las personas invitadas.</Alert></div>}
       {error && <div className="mb-4"><Alert tone="danger" onClose={() => setError(null)}>{error}</Alert></div>}
       <p className="mb-4 text-xs text-muted">Los invitados pendientes ocupan el máximo de personas de su invitación; los confirmados, las personas que confirmaron. Quienes no asistirán no aparecen.</p>
 
-      {isLoading ? <Spinner /> : !tables?.length ? (
+      {view === "map" ? <EventPlan event={event} /> : isLoading ? <Spinner /> : !tables?.length ? (
         <Card><EmptyState icon={<Armchair className="size-6" />} title="Aún no hay mesas"
           action={!readOnly && <Button variant="accent" onClick={() => setEditing("new")}>Crear mesas</Button>}>
           Crea varias mesas de una vez indicando cuántas y su capacidad. Luego asigna a tus invitados.
         </EmptyState></Card>
-      ) : view === "map" ? (
-        <SeatingMapView event={event} tables={tables} byTable={byTable} onEditTable={(t) => setEditing(t)} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

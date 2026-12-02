@@ -3,26 +3,30 @@ import { guestName, guestSeats, useEventTables, useGuests, type EventRow, type G
 import { formatDate } from "@/lib/format";
 import { workspacePath } from "@/lib/modalities";
 import { useWorkspace } from "@/layouts/WorkspaceShell";
-import { MAP_ITEM_KINDS, SeatingMap, layoutTables } from "@/components/SeatingMap";
 import { PrintLayout, Sheet } from "@/components/PrintLayout";
 import { Spinner } from "@/components/ui";
-import { useMapItems } from "../SeatingMapView";
+import { mergePlan, useFloorPlan } from "@/components/floorplan/EventPlan";
+import { PlanView, type Occupancy } from "@/components/floorplan/PlanDrawing";
+import { catalog, isTable, planStats, zoneInfo } from "@/lib/floorPlan";
 
 /** Plano del salón + lista de invitados por mesa (Carta horizontal). */
 export default function PrintSeating({ event }: { event: EventRow }) {
   const { ws, region } = useWorkspace();
   const { data: tables, isLoading } = useEventTables(event.id);
   const { data: guests } = useGuests(event.id);
-  const { data: items } = useMapItems(event.id);
+  const saved = useFloorPlan({ event: event.id });
 
   const byTable = useMemo(() => {
     const m = new Map<string, GuestRow[]>();
     for (const g of guests ?? []) if (g.table_id && g.status !== "declined") m.set(g.table_id, [...(m.get(g.table_id) ?? []), g]);
     return m;
   }, [guests]);
-  if (isLoading) return <Spinner />;
+  if (isLoading || saved.isLoading) return <Spinner />;
   const used = (id: string) => (byTable.get(id) ?? []).reduce((s, g) => s + guestSeats(g), 0);
-  const layout = layoutTables(tables ?? [], used);
+  const plan = mergePlan(saved.data?.data ?? null, tables ?? []);
+  const occupancy = new Map<string, Occupancy>((tables ?? []).map((t) => [t.id, { used: used(t.id), cap: t.capacity }]));
+  const st = planStats(plan);
+  const legend = [...new Set([...plan.zones.map((z) => `z:${z.type}`), ...plan.items.filter((i) => !isTable(i.kind)).map((i) => `i:${i.kind}`)])];
   const unseated = (guests ?? []).filter((g) => !g.table_id && g.status !== "declined");
   const date = event.starts_at ? formatDate(event.starts_at, { timeZone: region.timezone, locale: region.locale }) : "";
 
@@ -37,21 +41,21 @@ export default function PrintSeating({ event }: { event: EventRow }) {
   );
 
   return (
-    <PrintLayout title="Imprimir mapa de mesas" backTo={workspacePath(ws.kind, ws.id, "m/seating")} paper="letter-landscape">
+    <PrintLayout title="Imprimir plano y mesas" backTo={workspacePath(ws.kind, ws.id, "m/seating")} paper="letter-landscape">
       <Sheet paper="letter-landscape" className="px-8 py-6 print:p-0">
-        <Header subtitle="Mapa de mesas" />
-        {/* Ancho limitado para que el plano y el encabezado quepan en una sola hoja horizontal */}
-        <div className="mx-auto overflow-hidden rounded-lg border border-line" style={{ width: "min(100%, 8.6in)" }}>
-          <SeatingMap tables={layout} items={items ?? []} />
-        </div>
-        {!!items?.length && (
+        <Header subtitle={`Plano · ${st.tables} mesas · ${st.totalSeats} sillas${st.area ? ` · ${Math.round(st.area)} m²` : ""}`} />
+        {plan.outline.length >= 3 || plan.items.length ? (
+          <div className="mx-auto overflow-hidden rounded-lg border border-line" style={{ width: "min(100%, 8.6in)" }}>
+            <PlanView plan={plan} width={825} height={520} occupancy={occupancy} />
+          </div>
+        ) : <p className="py-10 text-center text-sm text-muted">Aún no hay plano. Diséñalo en Planos y mesas.</p>}
+        {legend.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
-            {[...new Set(items.map((i) => i.kind))].map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <span className="inline-block size-3 rounded-sm border" style={{ background: MAP_ITEM_KINDS[k]?.fill, borderColor: MAP_ITEM_KINDS[k]?.stroke }} />
-                {MAP_ITEM_KINDS[k]?.label}
-              </span>
-            ))}
+            {legend.map((k) => {
+              const [t, v] = k.split(":") as ["z" | "i", string];
+              const z = t === "z" ? zoneInfo(v as never) : null; const c = t === "i" ? catalog(v as never) : null;
+              return <span key={k} className="inline-flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm border" style={{ background: z?.fill ?? c?.color, borderColor: z?.stroke ?? "#555" }} />{z?.label ?? c?.label}</span>;
+            })}
           </div>
         )}
       </Sheet>

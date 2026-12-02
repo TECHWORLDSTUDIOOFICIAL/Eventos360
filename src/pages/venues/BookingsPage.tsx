@@ -20,6 +20,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageH
 import { PaymentDialog } from "@/pages/pro/FinancePage";
 import { SupplierSelect } from "@/components/QuickCreate";
 import { ProfitSummary } from "@/components/ProfitSummary";
+import { BookingPlan } from "@/components/floorplan/BookingPlan";
 import { marginTone, profit } from "@/lib/catalog";
 
 export default function BookingsPage() {
@@ -396,6 +397,7 @@ function BookingEditor({ id }: { id: string }) {
               <Field label="Notas internas" optional hint="No aparecen en ningún documento.">{(i, d) => <Textarea id={i} aria-describedby={d} value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} onBlur={() => void saveDetails()} />}</Field>
             </fieldset>
           </Card>
+          {!isBlock && <BookingPlan booking={{ id: b.id, title: b.title, guests: b.guests }} />}
           {!isBlock && <LinesCard booking={b} items={items.data ?? []} editable={editable} money={money} onError={(t) => setMsg({ tone: "danger", text: t })} />}
         </div>
 

@@ -180,7 +180,7 @@ export function ProEventDialog({ event, defaultCustomer, onClose, onSaved }: { e
 }
 
 const TABS = [
-  ["resumen", "Resumen"], ["invitados", "Invitados"], ["invitacion", "Invitación"], ["mesas", "Mesas"],
+  ["resumen", "Resumen"], ["invitados", "Invitados"], ["invitacion", "Invitación"], ["mesas", "Plano y mesas"],
   ["cronograma", "Cronograma"], ["tareas", "Tareas"], ["costos", "Costos"],
 ] as const;
 
